@@ -108,7 +108,7 @@ flowchart LR
 2. `index.html` dosyasını doğrudan tarayıcıda açın — **hiçbir sunucu veya veritabanı kurulumu gerekmez.**
 3. **Canlı Web Erişimi (GitHub Pages):**
    * GitHub deponuzda **Settings → Pages → Build and deployment → Source: `Deploy from a branch` (`main` / `/root`)** seçerek uygulamayı saniyeler içinde yayınlayabilirsiniz:
-   * 👉 `https://devexplorerlab.github.io/-Power-BI-OneLake-SAP-Data-Hub/`
+   * 👉 `https://demosise.free.nf/PowerBi/`
 
 ---
 
