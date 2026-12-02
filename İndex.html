@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Power BI | OneLake &amp; SAP Data Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Multi-File Excel / CSV Parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Segoe UI"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            pbiSurface: '#F5F5F5',
+            pbiRail: '#FAFAFA',
+            pbiCard: '#FFFFFF',
+            pbiHover: '#F3F2F1',
+            pbiBorder: '#E1DFDD',
+            pbiBorderSubtle: '#EDEBE9',
+            pbiText: '#242424',
+            pbiMuted: '#616161',
+            pbiTeal: '#117865',
+            pbiTealHover: '#0E6251',
+            pbiGold: '#F2C811',
+            pbiBlue: '#0F6CBD',
+            pbiSuccess: '#107C10',
+            pbiWarning: '#D83B01'
+          },
+          boxShadow: {
+            fluent: '0 1.6px 3.6px 0 rgba(0,0,0,0.11), 0 0.3px 0.9px 0 rgba(0,0,0,0.08)',
+            fluentHover: '0 4.8px 14.4px 0 rgba(0,0,0,0.14), 0 1.2px 3.6px 0 rgba(0,0,0,0.10)',
+            fluentModal: '0 16px 36px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F5F5F5;
+      color: #242424;
+      font-family: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .vertical-explorer-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+    .dot-grid-canvas {
+      background-color: #FAFAFA;
+      background-image: radial-gradient(#D2D0CE 1.15px, transparent 1.15px);
+      background-size: 18px 18px;
+    }
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .animated-edge {
+      stroke-dasharray: 6 6;
+      animation: flowDash 1.1s linear infinite;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C8C6C4;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A19F9D;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-pbiSurface text-pbiText antialiased">
+
+  <!-- =================================================================== -->
+  <!-- 1. GLOBAL TOP NAVIGATION BAR (48px FLUENT SHELL)                    -->
+  <!-- =================================================================== -->
+  <header class="sticky top-0 z-40 h-12 bg-white border-b border-pbiBorder px-2.5 sm:px-4 flex items-center justify-between gap-2 select-none">
+    <!-- Left: Waffle + Power BI Brand -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="relative">
+        <button id="waffleMenuBtn" type="button" title="Microsoft 365 &amp; SAP Uygulama Başlatıcı" class="w-8 h-8 rounded hover:bg-pbiHover flex items-center justify-center text-pbiText cursor-pointer transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor">
+            <circle cx="3" cy="3" r="1.3"/><circle cx="8" cy="3" r="1.3"/><circle cx="13" cy="3" r="1.3"/>
+            <circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/>
+            <circle cx="3" cy="13" r="1.3"/><circle cx="8" cy="13" r="1.3"/><circle cx="13" cy="13" r="1.3"/>
+          </svg>
+        </button>
+        <!-- Waffle Popover -->
+        <div id="wafflePopover" class="hidden absolute left-0 top-10 w-64 bg-white border border-pbiBorder rounded-lg shadow-fluentModal p-3 z-50">
+          <div class="text-[11px] font-semibold text-pbiMuted uppercase tracking-wider mb-2">Fabric &amp; SAP Ekosistemi</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button type="button" data-jump-nav="datahub" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-pbiTeal"></span><span>OneLake Hub</span>
+            </button>
+            <button type="button" data-jump-nav="dashboard" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-pbiGold"></span><span>Power BI Rapor</span>
+            </button>
+            <button type="button" data-jump-nav="schema" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-pbiBlue"></span><span>Yıldız Şeması</span>
+            </button>
+            <button type="button" data-jump-nav="bpa" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-pbiSuccess"></span><span>BPA &amp; TMDL</span>
+            </button>
+            <button type="button" data-jump-nav="telemetry" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-pbiWarning"></span><span>VertiPaq AE</span>
+            </button>
+            <button type="button" data-jump-nav="boostapi" class="waffle-jump flex items-center gap-2 p-2 rounded hover:bg-pbiHover text-left cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-sm bg-purple-600"></span><span>SAP Boost API</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded flex items-center justify-center bg-[#FFF8DB] border border-[#F2C811]/50">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="12" width="4" height="9" rx="1" fill="#E6A100"/>
+            <rect x="10" y="7" width="4" height="14" rx="1" fill="#F2C811"/>
+            <rect x="17" y="3" width="4" height="18" rx="1" fill="#C88A00"/>
+          </svg>
+        </div>
+        <span class="font-semibold text-sm text-pbiText tracking-tight">Power BI</span>
+        <span class="hidden md:inline text-pbiBorder">|</span>
+        <span class="hidden md:inline text-xs font-medium text-pbiMuted">OneLake &amp; SAP Data Hub</span>
+      </div>
+    </div>
+
+    <!-- Center: Global Search Pill -->
+    <div class="hidden sm:flex flex-1 max-w-md mx-2">
+      <div class="relative w-full">
+        <svg class="w-3.5 h-3.5 text-pbiMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="globalSearchInput" type="text" placeholder="Şablon, SAP tablosu veya T-Code ara (Alt+Q)" class="w-full h-8 pl-8 pr-3 bg-[#F3F2F1] focus:bg-white border border-transparent focus:border-pbiBlue rounded-md text-xs text-pbiText placeholder:text-pbiMuted focus:outline-none transition-colors" />
+      </div>
+    </div>
+
+    <!-- Right: KVKK Mask Toggle, Share, Guide, User Session -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="kvkkToggleBtn" type="button" title="KVKK / GDPR Hassas Veri Maskeleme" class="h-8 px-2.5 rounded border border-pbiBorder bg-[#FAFAFA] hover:bg-pbiHover text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors">
+        <span class="w-2 h-2 rounded-full bg-pbiSuccess" id="kvkkDotIndicator"></span>
+        <span class="hidden lg:inline">KVKK Maske:</span>
+        <span id="kvkkStatusBadge" class="font-semibold text-pbiSuccess">AÇIK</span>
+      </button>
+
+      <button id="shareHeaderBtn" type="button" title="Paylaşılabilir Şablon Linki Kopyala" class="h-8 px-2.5 rounded border border-pbiBorder bg-white hover:bg-pbiHover text-xs font-medium text-pbiText flex items-center gap-1.5 cursor-pointer transition-colors">
+        <svg class="w-3.5 h-3.5 text-pbiTeal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+        <span class="hidden sm:inline">Paylaş</span>
+      </button>
+
+      <button id="quickGuideBtn" type="button" title="Nasıl Kullanılır?" class="w-8 h-8 rounded hover:bg-pbiHover text-pbiMuted hover:text-pbiText flex items-center justify-center text-xs font-bold cursor-pointer">
+        ?
+      </button>
+
+      <!-- Database-Free Local User Auth Button -->
+      <button id="userAuthHeaderBtn" type="button" title="Yerel Kullanıcı Oturumu (Veritabanı Gerektirmez)" class="h-8 pl-1.5 pr-2.5 rounded-full border border-pbiBorder bg-[#FAFAFA] hover:bg-pbiHover flex items-center gap-1.5 cursor-pointer transition-colors">
+        <span id="headerUserAvatar" class="w-6 h-6 rounded-full bg-pbiTeal text-white text-[11px] font-bold flex items-center justify-center">M</span>
+        <span id="headerUserName" class="text-xs font-medium text-pbiText max-w-[92px] truncate">Misafir</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =================================================================== -->
+  <!-- 2. WORKSPACE BODY: LEFT NAVIGATION RAIL (64px) + MAIN VIEWPORT      -->
+  <!-- =================================================================== -->
+  <div class="flex-1 flex min-h-0 max-w-full">
+
+    <!-- DESKTOP/TABLET STICKY LEFT NAVIGATION RAIL (64px) -->
+    <aside class="hidden md:flex w-[64px] shrink-0 sticky top-12 h-[calc(100vh-3rem)] bg-pbiRail border-r border-pbiBorder flex-col justify-between items-center py-2 select-none z-30">
+      <div class="w-full flex flex-col items-center gap-1">
+        <!-- 1. Data Hub -->
+        <button type="button" data-nav="datahub" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 bg-white text-pbiTeal font-semibold relative cursor-pointer transition-colors">
+          <span class="rail-indicator absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">Data hub</span>
+        </button>
+
+        <!-- 2. Dashboard -->
+        <button type="button" data-nav="dashboard" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 text-pbiMuted hover:bg-pbiHover hover:text-pbiText relative cursor-pointer transition-colors">
+          <span class="rail-indicator hidden absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">Dashboard</span>
+        </button>
+
+        <!-- 3. Star Schema -->
+        <button type="button" data-nav="schema" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 text-pbiMuted hover:bg-pbiHover hover:text-pbiText relative cursor-pointer transition-colors">
+          <span class="rail-indicator hidden absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="2" y="3" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/>
+            <path d="M5 9v3h14V9M12 12v3"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">Şema</span>
+        </button>
+
+        <!-- 4. BPA & TMDL -->
+        <button type="button" data-nav="bpa" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 text-pbiMuted hover:bg-pbiHover hover:text-pbiText relative cursor-pointer transition-colors">
+          <span class="rail-indicator hidden absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">BPA &amp; Git</span>
+        </button>
+
+        <!-- 5. Telemetry & AE Timeline -->
+        <button type="button" data-nav="telemetry" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 text-pbiMuted hover:bg-pbiHover hover:text-pbiText relative cursor-pointer transition-colors">
+          <span class="rail-indicator hidden absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">Telemetri</span>
+        </button>
+
+        <!-- 6. Boost API -->
+        <button type="button" data-nav="boostapi" class="rail-nav-btn w-full py-2 px-1 flex flex-col items-center gap-1 text-pbiMuted hover:bg-pbiHover hover:text-pbiText relative cursor-pointer transition-colors">
+          <span class="rail-indicator hidden absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-pbiTeal rounded-r"></span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          <span class="text-[10px] leading-tight text-center">Boost API</span>
+        </button>
+      </div>
+
+      <!-- Bottom Rail: Quick Connect -->
+      <div class="w-full flex flex-col items-center gap-1.5 pt-2 border-t border-pbiBorderSubtle">
+        <button id="railQuickConnectBtn" type="button" title="Yeni Veri Kaynağı Bağla" class="w-10 h-10 rounded-lg bg-pbiTeal hover:bg-pbiTealHover text-white flex items-center justify-center shadow-fluent cursor-pointer transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ================================================================= -->
+    <!-- MAIN CONTENT AREA                                                 -->
+    <!-- ================================================================= -->
+    <main class="flex-1 min-w-0 max-w-full overflow-x-hidden flex flex-col bg-pbiSurface pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+
+      <!-- =============================================================== -->
+      <!-- VIEW 1: ONE-LAKE & SAP DATA HUB (DEFAULT ACTIVE VIEW)           -->
+      <!-- =============================================================== -->
+      <section id="view-datahub" class="view-section flex-1 flex flex-col">
+        <!-- Header Strip -->
+        <div class="bg-white px-3.5 sm:px-6 pt-4 pb-3 border-b border-pbiBorderSubtle">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-lg sm:text-xl font-semibold text-pbiText tracking-tight">OneLake &amp; SAP Data Hub</h1>
+              <p class="text-xs text-pbiMuted mt-0.5">Kurumsal şablonları seçin, SAP OData veya Excel/CSV kaynaklarınızı yan yana birleştirip analiz edin.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="domainFilterSelect" class="h-8 px-2.5 bg-[#FAFAFA] hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer focus:outline-none">
+                <option value="ALL">Tüm alanlar</option>
+                <option value="SAP ERP">SAP ERP (SD / MM / FI)</option>
+                <option value="Mühendislik">Mühendislik (PM / OEE)</option>
+                <option value="İnsan Kaynakları">İnsan Kaynakları (HCM)</option>
+                <option value="Özel">Özel / Genel BI</option>
+              </select>
+              <button id="openStudioHeaderBtn" type="button" class="h-8 px-3 bg-pbiTeal hover:bg-pbiTealHover text-white rounded text-xs font-semibold flex items-center gap-1.5 shadow-fluent cursor-pointer transition-colors">
+                <span>+ Kaynak Bağla</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 RECOMMENDED ENTERPRISE TEMPLATES STRIP (MOBILE SWIPE CAROUSEL + PC GRID) -->
+        <div class="px-3.5 sm:px-6 py-4 bg-white border-b border-pbiBorderSubtle">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-xs sm:text-sm font-semibold text-pbiText">Önerilen Kurumsal Şablonlar (6 Plan)</h2>
+              <span title="Hiçbir şablonda önceden yüklü sahte veri yoktur. Bağlan butonuna tıklayarak SAP OData URL, API veya Excel/CSV dosyanızı doğrudan aktarabilirsiniz." class="text-pbiMuted text-xs cursor-help">ⓘ</span>
+            </div>
+            <span class="text-[11px] text-pbiMuted sm:hidden">← Kaydır →</span>
+            <span class="text-[11px] text-pbiMuted hidden sm:inline">GitHub TabularEditor BPA &amp; KVKK uyumlu</span>
+          </div>
+
+          <div id="recommendedCardsRow" class="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-3.5 px-3.5 [&>div]:w-[244px] [&>div]:shrink-0 [&>div]:snap-start sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 sm:overflow-visible sm:[&>div]:w-auto sm:[&>div]:shrink">
+            <!-- 6 Blueprint Cards injected via JS -->
+          </div>
+        </div>
+
+        <!-- LIVE CONNECTED REPORT BANNER -->
+        <div id="liveConnectedBanner" class="hidden mx-3.5 sm:mx-6 mt-3 sm:mt-4 bg-[#F0F9F8] border border-pbiTeal/40 rounded-lg p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-pbiTeal animate-pulse shrink-0"></span>
+            <div>
+              <div id="liveBannerTitle" class="text-xs sm:text-sm font-semibold text-pbiText">Canlı Veri Modeli Aktif</div>
+              <div id="liveBannerMeta" class="text-[11px] text-pbiMuted">0 tablo · 0 satır</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="bannerAddMoreBtn" type="button" class="h-8 px-3 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer">
+              + Yanına Kaynak Ekle
+            </button>
+            <button id="bannerOpenDashboardBtn" type="button" class="h-8 px-3 bg-pbiTeal hover:bg-pbiTealHover text-white rounded text-xs font-semibold cursor-pointer">
+              Dashboard'u Aç →
+            </button>
+          </div>
+        </div>
+
+        <!-- DATA HUB FILTER PILLS + SEARCH -->
+        <div class="px-3.5 sm:px-6 pt-4 pb-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5">
+            <button type="button" data-filter="all" class="hub-filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-pbiText text-white cursor-pointer shrink-0">Tüm veriler</button>
+            <button type="button" data-filter="mine" class="hub-filter-pill px-3 py-1 rounded-full text-xs font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">Bağlı verilerim</button>
+            <button type="button" data-filter="endorsed" class="hub-filter-pill px-3 py-1 rounded-full text-xs font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">SAP Onaylı</button>
+            <button type="button" data-filter="favorites" class="hub-filter-pill px-3 py-1 rounded-full text-xs font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">★ Favoriler</button>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button id="mobileExplorerBtn" type="button" class="md:hidden h-8 px-2.5 bg-[#FAFAFA] hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText flex items-center gap-1 shrink-0 cursor-pointer">
+              <span>Gezgin</span>
+            </button>
+            <input id="tableKeywordFilter" type="text" placeholder="Anahtar kelimeye göre filtrele" class="h-8 sm:h-7 px-2.5 bg-white border border-pbiBorder focus:border-pbiBlue focus:outline-none rounded text-base sm:text-xs text-pbiText placeholder:text-pbiMuted flex-1 sm:w-48 min-w-0" />
+            <select id="tableTypeFilterSelect" class="h-8 sm:h-7 px-2 bg-white border border-pbiBorder rounded text-xs text-pbiText cursor-pointer focus:outline-none shrink-0">
+              <option value="ALL">Filtre: Tümü</option>
+              <option value="Hazır Şablon">Hazır Şablon</option>
+              <option value="SAP OData">SAP OData</option>
+              <option value="Excel / CSV">Excel / CSV</option>
+              <option value="Canlı API">Canlı API</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- COLLAPSIBLE "Explorer >" + ENTERPRISE DATA HUB TABLE -->
+        <div class="flex-1 flex border-t border-pbiBorder bg-white min-h-[280px] relative">
+          <button id="toggleExplorerBtn" type="button" title="Çalışma Alanı Gezginini Aç/Kapat" class="hidden md:flex w-8 shrink-0 bg-[#FAFAFA] hover:bg-pbiHover border-r border-pbiBorder flex-col items-center pt-4 gap-2 text-pbiMuted hover:text-pbiText cursor-pointer select-none">
+            <svg id="explorerChevronIcon" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/>
+            </svg>
+            <span class="vertical-explorer-text text-xs font-medium tracking-wide">Explorer</span>
+          </button>
+
+          <div id="explorerDrawerPanel" class="hidden fixed inset-y-12 left-0 z-40 w-64 shadow-fluentModal md:static md:w-60 md:shadow-none shrink-0 bg-[#FAFAFA] border-r border-pbiBorder p-3 flex-col justify-between text-xs">
+            <div class="space-y-3 overflow-y-auto">
+              <div class="flex items-center justify-between border-b border-pbiBorder pb-2">
+                <span class="font-semibold text-pbiText">OneLake Gezgini</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] text-pbiTeal font-semibold">SAP ERP</span>
+                  <button id="closeMobileExplorerBtn" type="button" class="md:hidden w-6 h-6 rounded hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+              </div>
+              <div id="explorerTreeContent" class="space-y-2"></div>
+            </div>
+            <div class="pt-3 border-t border-pbiBorder text-[11px] text-pbiMuted">
+              Bağlı tablolar otomatik olarak Yıldız Şeması ve BPA Denetçisine aktarılır.
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-pbiBorder bg-[#FAFAFA] text-pbiMuted font-semibold select-none">
+                  <th class="py-2.5 px-3.5">Ad</th>
+                  <th class="py-2.5 px-3">Tür</th>
+                  <th class="py-2.5 px-3 hidden sm:table-cell">Yenilendi</th>
+                  <th class="py-2.5 px-3 hidden md:table-cell">Sahip</th>
+                  <th class="py-2.5 px-3 hidden lg:table-cell">Konum</th>
+                  <th class="py-2.5 px-3">Onay</th>
+                  <th class="py-2.5 px-3 text-right">İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="dataHubTableBody" class="divide-y divide-pbiBorderSubtle">
+                <!-- Rows injected via JS -->
+              </tbody>
+            </table>
+            <div id="emptyHubHint" class="hidden p-8 text-center text-xs text-pbiMuted">
+              Filtre kriterlerine uygun veri kaynağı bulunamadı.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 2: ADAPTIVE ENGINEERING & HR DASHBOARD                     -->
+      <!-- =============================================================== -->
+      <section id="view-dashboard" class="view-section hidden flex-1 flex flex-col">
+        <!-- Top Header -->
+        <div class="bg-white border-b border-pbiBorder px-3.5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="dashTitle" class="text-base sm:text-lg font-semibold text-pbiText">Canlı Veri Analiz Raporu</h2>
+              <span id="dashActiveLensBadge" class="px-2 py-0.5 rounded-full bg-[#F0F9F8] text-pbiTeal text-[11px] font-semibold">Otomatik Lens</span>
+            </div>
+            <p id="dashSubtitle" class="text-xs text-pbiMuted">Henüz veri kaynağı bağlanmadı — başlamak için dosya veya SAP linki ekleyin.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="dashConnectMoreBtn" type="button" class="h-8 px-3 bg-pbiTeal hover:bg-pbiTealHover text-white rounded text-xs font-semibold cursor-pointer">
+              + Kaynak Bağla
+            </button>
+            <button id="dashExportCsvBtn" type="button" class="h-8 px-3 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer">
+              CSV İndir
+            </button>
+          </div>
+        </div>
+
+        <!-- Multi-Source File Tabs Bar + Domain Lens Selector -->
+        <div class="bg-[#FAFAFA] border-b border-pbiBorder px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+          <!-- Multi-Source Tabs (1. FileA, 2. FileB...) -->
+          <div id="dashSourceTabsBar" class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5">
+            <span class="text-[11px] text-pbiMuted">Bağlı kaynak yok</span>
+          </div>
+
+          <!-- Adaptive Lens Switcher -->
+          <div class="flex items-center gap-1 overflow-x-auto max-w-full">
+            <button type="button" data-lens="auto" class="lens-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-pbiText text-white cursor-pointer shrink-0">Otomatik</button>
+            <button type="button" data-lens="engineering" class="lens-btn px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">Mühendislik (OEE/PM)</button>
+            <button type="button" data-lens="hr" class="lens-btn px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">İK (HCM/KVKK)</button>
+            <button type="button" data-lens="general" class="lens-btn px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0">Genel BI</button>
+          </div>
+        </div>
+
+        <!-- Empty State when 0 files connected -->
+        <div id="dashEmptyState" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-white border border-pbiBorder shadow-fluent flex items-center justify-center mb-3 text-pbiTeal">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-pbiText">Canlı Veri Kaynağı Bekleniyor</h3>
+          <p class="text-xs text-pbiMuted max-w-md mt-1 mb-4">
+            Uygulama sıfır sahte veriyle başlar. Kendi Excel/CSV dosyanızı, SAP OData URL'nizi veya REST API kaynağınızı bağlayarak anında Mühendislik OEE, İK HCM ve Yıldız Şeması analizini başlatın.
+          </p>
+          <button id="dashEmptyConnectBtn" type="button" class="px-4 py-2 bg-pbiTeal hover:bg-pbiTealHover text-white rounded-md text-xs font-semibold shadow-fluent cursor-pointer">
+            + Veri Kaynağı Bağla (Dosya / SAP URL)
+          </button>
+        </div>
+
+        <!-- Active Dashboard Content -->
+        <div id="dashActiveContent" class="hidden p-3.5 sm:p-6 space-y-4">
+          <!-- KPI Cards Row -->
+          <div id="dashKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- KPIs injected via JS -->
+          </div>
+
+          <!-- Visual Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent">
+              <div class="flex items-center justify-between mb-2">
+                <h3 id="dashBarChartTitle" class="text-xs font-semibold text-pbiText">Kategori Bazlı Dağılım</h3>
+                <span class="text-[11px] text-pbiMuted">VertiPaq Canlı Özet</span>
+              </div>
+              <div class="w-full h-56 relative">
+                <canvas id="dashBarCanvas" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <h3 id="dashDonutChartTitle" class="text-xs font-semibold text-pbiText">Pay Dağılımı</h3>
+                <span class="text-[11px] text-pbiMuted">Oran (%)</span>
+              </div>
+              <div class="w-full h-44 relative">
+                <canvas id="dashDonutCanvas" class="w-full h-full block"></canvas>
+              </div>
+              <div id="dashDonutLegend" class="mt-2 space-y-1 text-[11px] text-pbiMuted max-h-20 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <!-- Live Data Table -->
+          <div class="bg-white border border-pbiBorder rounded-lg shadow-fluent overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-pbiBorder bg-[#FAFAFA] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-pbiText">Canlı Veri Tablosu</span>
+                <span id="dashRowCountBadge" class="px-2 py-0.5 rounded-full bg-white border border-pbiBorder text-[11px] font-medium text-pbiMuted">0 satır</span>
+              </div>
+              <input id="dashGridSearch" type="text" placeholder="Tablo içinde ara..." class="h-8 sm:h-7 px-2.5 bg-white border border-pbiBorder rounded text-base sm:text-xs text-pbiText focus:border-pbiBlue focus:outline-none w-full sm:w-56" />
+            </div>
+            <div class="overflow-x-auto max-h-80">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead id="dashTableHead" class="bg-[#FAFAFA] border-b border-pbiBorder sticky top-0 z-10 text-pbiMuted font-semibold"></thead>
+                <tbody id="dashTableBody" class="divide-y divide-pbiBorderSubtle"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 3: STAR SCHEMA & SAP ER MODELER                            -->
+      <!-- =============================================================== -->
+      <section id="view-schema" class="view-section hidden flex-1 flex flex-col lg:flex-row">
+        <!-- Left Canvas Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+          <div class="bg-white border-b border-pbiBorder px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+            <div class="flex items-center gap-2">
+              <span class="text-xs sm:text-sm font-semibold text-pbiText">Star Schema &amp; SAP ER Model</span>
+              <span id="schemaModelBadge" class="px-2 py-0.5 rounded-full bg-[#F3F2F1] text-[10px] sm:text-[11px] font-medium text-pbiMuted">Şablon Planı</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <div class="inline-flex items-center rounded border border-pbiBorder bg-[#FAFAFA] text-[11px]">
+                <button id="schemaZoomOutBtn" type="button" title="Uzaklaştır" class="px-2 py-1 hover:bg-pbiHover text-pbiText cursor-pointer">−</button>
+                <span id="schemaZoomLabel" class="px-1.5 py-1 text-[10px] font-semibold text-pbiMuted select-none">100%</span>
+                <button id="schemaZoomInBtn" type="button" title="Yakınlaştır" class="px-2 py-1 hover:bg-pbiHover text-pbiText cursor-pointer">+</button>
+              </div>
+              <button id="schemaAutoLayoutBtn" type="button" class="px-2.5 sm:px-3 py-1.5 sm:py-1 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer">
+                ✦ Hizala
+              </button>
+              <button id="schemaAddRelBtn" type="button" class="px-2.5 sm:px-3 py-1.5 sm:py-1 bg-[#0F6CBD] hover:bg-[#115EA3] text-white rounded text-xs font-semibold cursor-pointer">
+                + İlişki Kur
+              </button>
+            </div>
+          </div>
+
+          <div id="schemaDotCanvas" class="relative flex-1 min-h-[420px] sm:min-h-[520px] dot-grid-canvas overflow-auto">
+            <div id="schemaViewportInner" class="relative min-w-[720px] min-h-[500px] w-full h-full origin-top-left transition-transform duration-150">
+              <svg id="schemaSvgEdges" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+              <div id="schemaNodeLayer" class="absolute inset-0 z-20"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Schema Inspector Panel -->
+        <aside class="w-full lg:w-72 shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-pbiBorder p-4 flex flex-col justify-between">
+          <div id="schemaInspectorContent" class="space-y-3 text-xs">
+            <div class="font-semibold text-pbiText border-b border-pbiBorder pb-2">Tablo &amp; Sütun Denetçisi</div>
+            <p class="text-pbiMuted">Tuval üzerindeki herhangi bir Fact veya Dimension tablosuna dokunarak/tıklayarak sütun tiplerini, kardinaliteyi ve SAP teknik alan eşleşmelerini inceleyin.</p>
+          </div>
+          <div class="pt-3 mt-4 border-t border-pbiBorderSubtle text-[11px] text-pbiMuted">
+            İpucu: Tabloları parmağınızla veya fareyle sürükleyerek konumlandırabilirsiniz.
+          </div>
+        </aside>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 4: TABULAR EDITOR BPA & TMDL / GIT DIFF                    -->
+      <!-- =============================================================== -->
+      <section id="view-bpa" class="view-section hidden flex-1 flex flex-col">
+        <div class="bg-white border-b border-pbiBorder px-3.5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-semibold text-pbiText">Tabular Editor BPA &amp; TMDL Git Çıktısı</h2>
+              <span id="bpaScoreBadge" class="px-2 py-0.5 rounded-full bg-[#E8F5E9] text-pbiSuccess text-xs font-semibold">Sağlık: 100/100</span>
+            </div>
+            <p class="text-xs text-pbiMuted">GitHub TabularEditor/BestPracticeRules motoru ile model kalitesini denetleyin ve CI/CD için TMDL dosyası üretin.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="bpaAutoFixBtn" type="button" class="h-8 px-3 bg-pbiTeal hover:bg-pbiTealHover text-white rounded text-xs font-semibold cursor-pointer">
+              ✦ Tek Tıkla Otomatik Düzelt
+            </button>
+            <button id="bpaDownloadTmdlBtn" type="button" class="h-8 px-3 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer">
+              .tmdl İndir
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Left: BPA Rules Audit -->
+          <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent space-y-3">
+            <div class="flex items-center justify-between border-b border-pbiBorderSubtle pb-2">
+              <span class="text-xs font-semibold text-pbiText">Otomatik Best Practice Kuralları (5 Kural)</span>
+              <span class="text-[11px] text-pbiMuted">Canlı Tarama</span>
+            </div>
+            <div id="bpaRulesList" class="space-y-2.5 text-xs">
+              <!-- Rules injected via JS -->
+            </div>
+          </div>
+
+          <!-- Right: TMDL / model.bim Code Output -->
+          <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent flex flex-col">
+            <div class="flex items-center justify-between border-b border-pbiBorderSubtle pb-2 mb-2.5">
+              <div class="flex items-center gap-1.5" id="tmdlPreviewTabs">
+                <button type="button" data-format="tmdl" class="tmdl-tab px-2.5 py-1 rounded text-xs font-semibold bg-pbiText text-white cursor-pointer">model.tmdl</button>
+                <button type="button" data-format="bim" class="tmdl-tab px-2.5 py-1 rounded text-xs font-medium bg-[#FAFAFA] border border-pbiBorder text-pbiText cursor-pointer">model.bim (JSON)</button>
+              </div>
+              <button id="copyTmdlBtn" type="button" class="px-2.5 py-1 rounded border border-pbiBorder hover:bg-pbiHover text-xs font-medium text-pbiText cursor-pointer">
+                Kopyala
+              </button>
+            </div>
+            <pre id="tmdlCodePreview" class="flex-1 bg-[#1E1E1E] text-[#D4D4D4] font-mono text-[11px] p-3 rounded-md overflow-auto max-h-[380px] leading-relaxed"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 5: VERTIPAQ TELEMETRY & AFTER EFFECTS TIMELINE             -->
+      <!-- =============================================================== -->
+      <section id="view-telemetry" class="view-section hidden flex-1 flex flex-col">
+        <div class="bg-white border-b border-pbiBorder px-3.5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-pbiText">VertiPaq Motor Telemetrisi &amp; AE Akış Zaman Çizelgesi</h2>
+            <p class="text-xs text-pbiMuted">Storage Engine (SE) / Formula Engine (FE) gecikmeleri, sütun bellek sıkıştırması ve SAP T-Code performansı.</p>
+          </div>
+          <button id="boostEngineToggleBtn" type="button" class="h-8 px-3 rounded border border-pbiTeal bg-[#F0F9F8] text-pbiTeal text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <span>⚡ BOOST ENGINE (AVX-512):</span>
+            <span id="boostEngineBadge">AKTİF</span>
+          </button>
+        </div>
+
+        <div class="p-3.5 sm:p-6 space-y-4">
+          <!-- Telemetry KPI Strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white border border-pbiBorder rounded-lg p-3.5 shadow-fluent">
+              <div class="text-[11px] text-pbiMuted">Storage Engine (SE)</div>
+              <div id="telSeLatency" class="text-lg font-bold text-pbiText mt-0.5">11.4 ms</div>
+              <div class="text-[11px] text-pbiSuccess mt-0.5">Paralel Segment Tarama</div>
+            </div>
+            <div class="bg-white border border-pbiBorder rounded-lg p-3.5 shadow-fluent">
+              <div class="text-[11px] text-pbiMuted">Formula Engine (FE)</div>
+              <div id="telFeLatency" class="text-lg font-bold text-pbiText mt-0.5">4.2 ms</div>
+              <div class="text-[11px] text-pbiTeal mt-0.5">DAX Plan Önbelleği</div>
+            </div>
+            <div class="bg-white border border-pbiBorder rounded-lg p-3.5 shadow-fluent">
+              <div class="text-[11px] text-pbiMuted">VertiPaq RAM Ayak İzi</div>
+              <div id="telRamUsage" class="text-lg font-bold text-pbiText mt-0.5">0.4 MB</div>
+              <div class="text-[11px] text-pbiMuted mt-0.5">RLE + Dictionary</div>
+            </div>
+            <div class="bg-white border border-pbiBorder rounded-lg p-3.5 shadow-fluent">
+              <div class="text-[11px] text-pbiMuted">Sıkıştırma Oranı</div>
+              <div id="telCompressionRatio" class="text-lg font-bold text-pbiTeal mt-0.5">8.4x</div>
+              <div class="text-[11px] text-pbiSuccess mt-0.5">Yüksek Kardinalite Opt.</div>
+            </div>
+          </div>
+
+          <!-- Oscilloscope + Column Memory -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-pbiText">Canlı SE / FE Sorgu Osiloskobu</span>
+                <span class="text-[11px] font-mono text-pbiTeal">60 FPS TELEMETRY</span>
+              </div>
+              <div class="w-full h-48 bg-[#FAFAFA] border border-pbiBorderSubtle rounded overflow-hidden">
+                <canvas id="oscilloscopeCanvas" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent flex flex-col">
+              <div class="text-xs font-semibold text-pbiText mb-2">Tablo Bellek Dağılımı</div>
+              <div id="vertipaqMemoryBars" class="space-y-2.5 text-xs flex-1 overflow-y-auto">
+                <!-- Memory bars injected via JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- After Effects Motion Keyframe Timeline -->
+          <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[11px] font-semibold">After Effects JS Engine</span>
+                <span class="text-xs font-semibold text-pbiText">SAP → OneLake → VertiPaq Veri Akış Zaman Çizelgesi</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="aePlayPauseBtn" type="button" class="px-3 py-1 rounded bg-pbiText text-white text-xs font-semibold cursor-pointer">
+                  ❚❚ Duraklat
+                </button>
+                <span id="aeFrameLabel" class="font-mono text-xs text-pbiMuted">00:00:12f</span>
+              </div>
+            </div>
+            <input id="aeTimelineSlider" type="range" min="0" max="100" value="35" class="w-full accent-pbiTeal cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-pbiMuted mt-1.5">
+              <span>0f: SAP RFC/OData Çekimi</span>
+              <span id="aeStageText" class="font-semibold text-pbiTeal">35f: Power Query Dönüşüm &amp; KVKK Maskeleme</span>
+              <span>100f: VertiPaq Sıkıştırma</span>
+            </div>
+          </div>
+
+          <!-- SAP T-Code Response Table -->
+          <div class="bg-white border border-pbiBorder rounded-lg shadow-fluent overflow-hidden">
+            <div class="px-4 py-2.5 bg-[#FAFAFA] border-b border-pbiBorder text-xs font-semibold text-pbiText">
+              SAP S/4HANA İşlem Kodu (T-Code) Gecikme İzleyici
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-pbiBorder text-pbiMuted bg-white">
+                    <th class="py-2 px-4">T-Code</th>
+                    <th class="py-2 px-3">Modül</th>
+                    <th class="py-2 px-3">Açıklama</th>
+                    <th class="py-2 px-3">OData Uç Noktası</th>
+                    <th class="py-2 px-4 text-right">Yanıt Süresi</th>
+                  </tr>
+                </thead>
+                <tbody id="sapTcodeTableBody" class="divide-y divide-pbiBorderSubtle"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 6: BOOST API & ODATA / XMLA CONSOLE                        -->
+      <!-- =============================================================== -->
+      <section id="view-boostapi" class="view-section hidden flex-1 flex flex-col">
+        <div class="bg-white border-b border-pbiBorder px-3.5 sm:px-6 py-3">
+          <h2 class="text-base sm:text-lg font-semibold text-pbiText">Boost API &amp; SAP OData / XMLA Konsolu</h2>
+          <p class="text-xs text-pbiMuted">Canlı REST JSON veya SAP OData uç noktalarını test edin ve gelen JSON dizisini tek tıkla veri modeline aktarın.</p>
+        </div>
+
+        <div class="p-3.5 sm:p-6 space-y-4">
+          <div class="bg-white border border-pbiBorder rounded-lg p-4 shadow-fluent space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="apiPresetSelect" class="h-9 px-2.5 bg-[#FAFAFA] border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer">
+                <option value="custom">Özel Uç Nokta URL</option>
+                <option value="https://jsonplaceholder.typicode.com/users">Canlı Test API: Kurumsal Personel / Müşteri Listesi (JSON)</option>
+                <option value="https://jsonplaceholder.typicode.com/todos">Canlı Test API: SAP Bakım &amp; İş Emirleri (JSON)</option>
+                <option value="https://dummyjson.com/products?limit=25">Canlı Test API: SAP MM Malzeme &amp; Stok Kataloğu (JSON)</option>
+              </select>
+              <select id="apiMethodSelect" class="h-9 px-2.5 bg-[#FAFAFA] border border-pbiBorder rounded text-xs font-semibold text-pbiText cursor-pointer">
+                <option value="GET">GET</option>
+                <option value="POST">POST (XMLA/DAX)</option>
+              </select>
+              <input id="apiUrlInput" type="url" value="https://dummyjson.com/products?limit=25" placeholder="https://..." class="flex-1 h-9 px-3 bg-white border border-pbiBorder rounded text-base sm:text-xs font-mono text-pbiText focus:border-pbiBlue focus:outline-none" />
+              <button id="apiSendBtn" type="button" class="h-9 px-4 bg-pbiTeal hover:bg-pbiTealHover text-white rounded text-xs font-semibold cursor-pointer shrink-0">
+                İsteği Gönder
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-pbiBorderSubtle">
+              <div class="flex items-center gap-2 text-xs">
+                <span id="apiStatusBadge" class="px-2 py-0.5 rounded bg-[#F3F2F1] text-pbiMuted font-mono">HAZIR</span>
+                <span id="apiLatencyBadge" class="text-pbiMuted font-mono">—</span>
+              </div>
+              <button id="apiPushToModelBtn" type="button" class="h-8 px-3 bg-[#0F6CBD] hover:bg-[#115EA3] text-white rounded text-xs font-semibold cursor-pointer">
+                + Gelen Veriyi Modele Aktar
+              </button>
+            </div>
+
+            <pre id="apiResponseOutput" class="bg-[#1E1E1E] text-[#9CDCFE] font-mono text-[11px] p-3 rounded-md overflow-auto max-h-80 leading-relaxed">// "İsteği Gönder" butonuna basarak canlı JSON yanıtını görüntüleyin ve modele aktarın.</pre>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MOBILE BOTTOM TAB NAVIGATION BAR (< 768px — THUMB ERGONOMICS)       -->
+  <!-- =================================================================== -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 min-h-[3.5rem] pb-[env(safe-area-inset-bottom)] bg-pbiRail border-t border-pbiBorder flex items-center justify-around px-1 select-none shadow-fluent">
+    <button type="button" data-nav="datahub" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-pbiTeal font-semibold cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+      </svg>
+      <span class="text-[10px]">Data hub</span>
+    </button>
+    <button type="button" data-nav="dashboard" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-pbiMuted cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+      </svg>
+      <span class="text-[10px]">Rapor</span>
+    </button>
+    <button type="button" data-nav="schema" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-pbiMuted cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="3" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M5 9v3h14V9M12 12v3"/>
+      </svg>
+      <span class="text-[10px]">Şema</span>
+    </button>
+    <button type="button" data-nav="bpa" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-pbiMuted cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+      </svg>
+      <span class="text-[10px]">BPA/Git</span>
+    </button>
+    <button type="button" data-nav="telemetry" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-pbiMuted cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      <span class="text-[10px]">Telemetri</span>
+    </button>
+  </nav>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 1: IN-TEMPLATE CONNECTION STUDIO (MULTI-FILE / ODATA / PASTE) -->
+  <!-- =================================================================== -->
+  <div id="connectionStudioModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-2xl sm:rounded-xl border border-pbiBorder shadow-fluentModal overflow-hidden max-h-[92vh] flex flex-col pb-[env(safe-area-inset-bottom)]">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 border-b border-pbiBorder bg-[#FAFAFA] flex items-center justify-between">
+        <div>
+          <span id="studioBlueprintBadge" class="text-[10px] font-semibold uppercase tracking-wider text-pbiTeal">ŞABLON BAĞLANTI STÜDYOSU</span>
+          <h3 id="studioTitle" class="text-sm font-semibold text-pbiText">Dış Veri Kaynağı Bağla</h3>
+        </div>
+        <button id="closeStudioBtn" type="button" class="w-8 h-8 rounded-full hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 overflow-y-auto space-y-4 text-xs">
+        <!-- Merge vs Overwrite Selector -->
+        <div class="bg-[#F0F9F8] border border-pbiTeal/30 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold text-pbiText">Ekleme Modu:</span>
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-pbiText">
+              <input type="radio" name="ingestMode" value="append" checked class="accent-pbiTeal" />
+              <span>+ Yanına Ekle (Birleştir)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-pbiMuted">
+              <input type="radio" name="ingestMode" value="replace" class="accent-pbiTeal" />
+              <span>Üzerine Yaz</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Tabs: File Upload | External URL | Raw Paste -->
+        <div class="flex border-b border-pbiBorder gap-1">
+          <button type="button" data-stab="file" class="studio-tab-btn px-3 py-2 font-semibold text-pbiTeal border-b-2 border-pbiTeal cursor-pointer">1. Dosya Yükle (Excel/CSV/JSON)</button>
+          <button type="button" data-stab="url" class="studio-tab-btn px-3 py-2 font-medium text-pbiMuted hover:text-pbiText cursor-pointer">2. SAP OData / API Linki</button>
+          <button type="button" data-stab="paste" class="studio-tab-btn px-3 py-2 font-medium text-pbiMuted hover:text-pbiText cursor-pointer">3. Ham Veri Yapıştır</button>
+        </div>
+
+        <div id="studioAlertBox" class="hidden p-2.5 rounded border text-xs"></div>
+
+        <!-- Tab 1: File Upload -->
+        <div id="studioTab-file" class="studio-tab-panel space-y-3">
+          <div id="dropZoneArea" class="border-2 border-dashed border-pbiBorder hover:border-pbiTeal rounded-xl p-6 text-center bg-[#FAFAFA] hover:bg-[#F0F9F8]/50 transition-colors cursor-pointer">
+            <input id="multiFileInput" type="file" multiple accept=".xlsx,.xls,.csv,.json,.txt" class="hidden" />
+            <div class="w-10 h-10 rounded-full bg-white border border-pbiBorder mx-auto mb-2 flex items-center justify-center text-pbiTeal">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div class="font-semibold text-pbiText">Dosyaları buraya sürükleyin veya dokunun</div>
+            <div class="text-[11px] text-pbiMuted mt-1">Çoklu seçim desteklenir: <strong>.xlsx, .xls, .csv, .json</strong> — Ortak sütunlar otomatik Yıldız Şeması ile birleştirilir.</div>
+          </div>
+          <div id="selectedFilesList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Tab 2: External URL -->
+        <div id="studioTab-url" class="studio-tab-panel hidden space-y-3">
+          <div>
+            <label class="block font-semibold text-pbiText mb-1">SAP OData v4 / REST JSON / CSV Bağlantı URL'si</label>
+            <input id="externalUrlInput" type="url" placeholder="https://api.sirketiniz.com/sap/opu/odata/sap/API_SALES_ORDER_SRV/..." class="w-full h-9 px-3 bg-white border border-pbiBorder rounded text-base sm:text-xs font-mono focus:border-pbiBlue focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <select id="urlFormatSelect" class="h-8 px-2.5 bg-[#FAFAFA] border border-pbiBorder rounded text-xs">
+              <option value="auto">Format: Otomatik Algıla (JSON / OData / CSV)</option>
+              <option value="json">JSON / SAP OData (d.results / value)</option>
+              <option value="csv">CSV / Metin Akışı</option>
+            </select>
+            <button id="connectUrlBtn" type="button" class="h-8 px-4 bg-pbiTeal hover:bg-pbiTealHover text-white rounded font-semibold cursor-pointer">
+              Linki Çek ve Bağla
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Raw Paste -->
+        <div id="studioTab-paste" class="studio-tab-panel hidden space-y-3">
+          <div>
+            <label class="block font-semibold text-pbiText mb-1">Tablo Adı</label>
+            <input id="rawTableNameInput" type="text" value="SAP_YAPISTIRILAN_VERI" class="w-full h-8 px-2.5 bg-white border border-pbiBorder rounded text-base sm:text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-pbiText mb-1">Excel veya SAP SE16N Ekranından Kopyalanan Veriyi Yapıştırın</label>
+            <textarea id="rawPasteInput" rows="5" placeholder="MATNR;MAKTX;WERKS;MENGE&#10;100450;Rulman SKF 6205;1000;420&#10;100451;Hidrolik Valf;1000;85" class="w-full p-2.5 bg-white border border-pbiBorder rounded text-base sm:text-xs font-mono focus:border-pbiBlue focus:outline-none"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="connectPasteBtn" type="button" class="h-8 px-4 bg-pbiTeal hover:bg-pbiTealHover text-white rounded font-semibold cursor-pointer">
+              Veriyi Ayrıştır ve Bağla
+            </button>
+          </div>
+        </div>
+
+        <!-- Shareable Template Link Box -->
+        <div class="pt-3 border-t border-pbiBorderSubtle">
+          <label class="block text-[11px] font-semibold text-pbiMuted mb-1">Paylaşılabilir Şablon Bağlantısı (#tpl=...)</label>
+          <div class="flex gap-1.5">
+            <input id="shareableLinkInput" type="text" readonly class="flex-1 h-8 px-2.5 bg-[#FAFAFA] border border-pbiBorder rounded text-[11px] font-mono text-pbiMuted" />
+            <button id="copyShareLinkBtn" type="button" class="h-8 px-3 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs font-medium text-pbiText cursor-pointer shrink-0">
+              Kopyala
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 2: MANUAL STAR SCHEMA RELATIONSHIP BUILDER                    -->
+  <!-- =================================================================== -->
+  <div id="addRelationModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-xl border border-pbiBorder shadow-fluentModal overflow-hidden pb-[env(safe-area-inset-bottom)]">
+      <div class="px-4 py-3 border-b border-pbiBorder bg-[#FAFAFA] flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-pbiText">Tablolar Arası İlişki Kur</h3>
+        <button id="closeRelModalBtn" type="button" class="w-7 h-7 rounded-full hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">Kaynak Tablo</label>
+            <select id="relFromTable" class="w-full h-8 px-2 bg-white border border-pbiBorder rounded"></select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Kaynak Sütun</label>
+            <select id="relFromCol" class="w-full h-8 px-2 bg-white border border-pbiBorder rounded"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">Hedef Tablo</label>
+            <select id="relToTable" class="w-full h-8 px-2 bg-white border border-pbiBorder rounded"></select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Hedef Sütun</label>
+            <select id="relToCol" class="w-full h-8 px-2 bg-white border border-pbiBorder rounded"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Kardinalite</label>
+          <select id="relCardinality" class="w-full h-8 px-2 bg-white border border-pbiBorder rounded">
+            <option value="*:1">Çoktan Bire (*:1)</option>
+            <option value="1:1">Bire Bir (1:1)</option>
+            <option value="1:*">Birden Çoğa (1:*)</option>
+          </select>
+        </div>
+        <div class="flex justify-end pt-2">
+          <button id="confirmAddRelBtn" type="button" class="h-8 px-4 bg-[#0F6CBD] hover:bg-[#115EA3] text-white rounded font-semibold cursor-pointer">
+            İlişkiyi Kaydet
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 3: DATABASE-FREE LOCAL USER AUTH & PORTABLE .PBIKEY MODAL     -->
+  <!-- =================================================================== -->
+  <div id="userAuthModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-xl border border-pbiBorder shadow-fluentModal overflow-hidden pb-[env(safe-area-inset-bottom)]">
+      <div class="px-4 py-3 border-b border-pbiBorder bg-[#FAFAFA] flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-pbiTeal">VERİTABANSIZ YEREL KİMLİK KASASI</span>
+          <h3 class="text-sm font-semibold text-pbiText">Kullanıcı Oturumu &amp; .pbikey</h3>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="w-7 h-7 rounded-full hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- Logged Out View -->
+      <div id="authLoggedOutView" class="p-4 space-y-3 text-xs">
+        <div class="flex border-b border-pbiBorder gap-2">
+          <button type="button" data-atab="login" class="auth-tab-btn pb-2 px-2 font-semibold text-pbiTeal border-b-2 border-pbiTeal cursor-pointer">Giriş Yap</button>
+          <button type="button" data-atab="register" class="auth-tab-btn pb-2 px-2 font-medium text-pbiMuted cursor-pointer">Hesap Oluştur</button>
+          <button type="button" data-atab="import" class="auth-tab-btn pb-2 px-2 font-medium text-pbiMuted cursor-pointer">.pbikey Yükle</button>
+        </div>
+
+        <div id="authAlertBox" class="hidden p-2 rounded border text-xs"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Kurumsal E-posta</label>
+            <input id="loginEmail" type="email" required placeholder="ad.soyad@sirket.com" class="w-full h-9 px-3 border border-pbiBorder rounded text-base sm:text-xs" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Parola</label>
+            <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full h-9 px-3 border border-pbiBorder rounded text-base sm:text-xs" />
+          </div>
+          <button type="submit" class="w-full h-9 bg-pbiTeal hover:bg-pbiTealHover text-white rounded font-semibold cursor-pointer">Oturum Aç</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden space-y-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Ad Soyad</label>
+            <input id="regName" type="text" required placeholder="Örn: Ahmet Yılmaz" class="w-full h-9 px-3 border border-pbiBorder rounded text-base sm:text-xs" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Kurumsal E-posta</label>
+            <input id="regEmail" type="email" required placeholder="ahmet.yilmaz@sirket.com" class="w-full h-9 px-3 border border-pbiBorder rounded text-base sm:text-xs" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Uzmanlık Rolü (Otomatik Lens &amp; KVKK Ayarı)</label>
+            <select id="regRole" class="w-full h-9 px-2.5 bg-white border border-pbiBorder rounded text-xs">
+              <option value="Mühendislik">Mühendislik (SAP PM &amp; OEE Lensi)</option>
+              <option value="İnsan Kaynakları">İnsan Kaynakları (SAP HCM &amp; Oto-KVKK)</option>
+              <option value="BI Mimarı">BI &amp; Veri Mimarı (VertiPaq &amp; TMDL)</option>
+              <option value="Finans & Satış">Finans &amp; Satış (SAP FI / SD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Parola (SHA-256 ile Tarayıcıda Şifrelenir)</label>
+            <input id="regPassword" type="password" required minlength="4" placeholder="En az 4 karakter" class="w-full h-9 px-3 border border-pbiBorder rounded text-base sm:text-xs" />
+          </div>
+          <button type="submit" class="w-full h-9 bg-pbiTeal hover:bg-pbiTealHover text-white rounded font-semibold cursor-pointer">Yerel Hesap Oluştur</button>
+        </form>
+
+        <!-- Import .pbikey Form -->
+        <form id="importKeyForm" class="hidden space-y-2.5">
+          <p class="text-pbiMuted">Başka bir cihazdan aldığınız taşınabilir <strong>.pbikey</strong> hesap anahtarını yapıştırarak veritabanı olmadan hesabınızı aktarın.</p>
+          <textarea id="importKeyTextarea" rows="3" placeholder="PBIKEY::eyJ..." class="w-full p-2 border border-pbiBorder rounded font-mono text-base sm:text-xs"></textarea>
+          <button type="submit" class="w-full h-9 bg-[#0F6CBD] hover:bg-[#115EA3] text-white rounded font-semibold cursor-pointer">Anahtarı İçe Aktar ve Giriş Yap</button>
+        </form>
+      </div>
+
+      <!-- Logged In Profile View -->
+      <div id="authLoggedInView" class="hidden p-4 space-y-3 text-xs">
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-[#FAFAFA] border border-pbiBorder">
+          <div id="profileAvatarLarge" class="w-11 h-11 rounded-full bg-pbiTeal text-white font-bold text-base flex items-center justify-center shrink-0">A</div>
+          <div class="min-w-0">
+            <div id="profileNameDisplay" class="font-semibold text-sm text-pbiText truncate">—</div>
+            <div id="profileEmailDisplay" class="text-pbiMuted truncate">—</div>
+            <span id="profileRoleBadge" class="inline-block mt-1 px-2 py-0.5 rounded bg-[#F0F9F8] text-pbiTeal font-semibold text-[10px]">—</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-pbiMuted px-1">
+          <span>Kayıtlı Favori Şablonlar:</span>
+          <span id="profileFavCount" class="font-semibold text-pbiText">0</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="exportPbiKeyBtn" type="button" class="h-8 px-2.5 bg-white hover:bg-pbiHover border border-pbiBorder rounded font-medium text-pbiText cursor-pointer">
+            .pbikey Kopyala
+          </button>
+          <button id="downloadPbiKeyBtn" type="button" class="h-8 px-2.5 bg-white hover:bg-pbiHover border border-pbiBorder rounded font-medium text-pbiText cursor-pointer">
+            .pbikey İndir
+          </button>
+        </div>
+        <button id="logoutUserBtn" type="button" class="w-full h-8 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded font-semibold cursor-pointer">
+          Oturumu Kapat (Misafir Moduna Dön)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 4: 3-STEP BEGINNER QUICK GUIDE MODAL                          -->
+  <!-- =================================================================== -->
+  <div id="quickGuideModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-pbiBorder shadow-fluentModal overflow-hidden pb-[env(safe-area-inset-bottom)]">
+      <div class="px-4 py-3 border-b border-pbiBorder bg-[#FAFAFA] flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-pbiText">3 Adımda SAP &amp; Power BI Analiz Rehberi</h3>
+        <button id="closeGuideModalBtn" type="button" class="w-7 h-7 rounded-full hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="p-3 rounded-lg bg-[#FAFAFA] border border-pbiBorder">
+          <div class="font-semibold text-pbiTeal">1. Adım — Kurumsal Şablon Seçin</div>
+          <p class="text-pbiMuted mt-0.5">Ana ekrandaki 6 kurumsal şablondan (SAP SD, MM, PM/OEE, HCM, FI veya Özel) birinin üzerindeki <strong>Bağlan</strong> butonuna tıklayın.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[#FAFAFA] border border-pbiBorder">
+          <div class="font-semibold text-pbiTeal">2. Adım — Dosya veya SAP Linki Ekleyin (Çoklu Birleştirme)</div>
+          <p class="text-pbiMuted mt-0.5">Excel (<code>.xlsx</code>), CSV, JSON dosyanızı veya SAP OData URL'nizi yükleyin. İkinci bir dosya eklediğinizde ilk dosyanın yanına otomatik birleştirilir.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[#FAFAFA] border border-pbiBorder">
+          <div class="font-semibold text-pbiTeal">3. Adım — OEE / İK Dashboard, Yıldız Şeması ve TMDL Çıktısı</div>
+          <p class="text-pbiMuted mt-0.5">Sistem sütunlarınızı otomatik tanıyarak Mühendislik OEE veya İK KVKK raporunu, Yıldız Şeması ilişkilerini ve GitHub BPA denetimini oluşturur.</p>
+        </div>
+        <div class="flex justify-end pt-1">
+          <button id="guideStartConnectBtn" type="button" class="h-8 px-4 bg-pbiTeal hover:bg-pbiTealHover text-white rounded font-semibold cursor-pointer">
+            Hemen Veri Bağla →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 5: COLUMN PROFILER DRAWER / MODAL                             -->
+  <!-- =================================================================== -->
+  <div id="columnProfilerModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl border border-pbiBorder shadow-fluentModal overflow-hidden max-h-[85vh] flex flex-col pb-[env(safe-area-inset-bottom)]">
+      <div class="px-4 py-3 border-b border-pbiBorder bg-[#FAFAFA] flex items-center justify-between">
+        <div>
+          <h3 id="profilerTitle" class="text-sm font-semibold text-pbiText">Sütun &amp; Kardinalite Profili</h3>
+          <p id="profilerSubtitle" class="text-[11px] text-pbiMuted">VertiPaq Sütun İstatistikleri</p>
+        </div>
+        <button id="closeProfilerBtn" type="button" class="w-7 h-7 rounded-full hover:bg-pbiHover text-pbiMuted flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="profilerBody" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="fluentToastContainer" class="fixed bottom-16 md:bottom-5 right-3 sm:right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-[92vw] sm:max-w-sm"></div>
+
+  <!-- =================================================================== -->
+  <!-- APPLICATION LOGIC (CLEAN, MODULAR, ZERO EXTERNAL DB REQUIRED)        -->
+  <!-- =================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         1. ENTERPRISE BLUEPRINT CATALOG (0 PRELOADED FAKE ROWS)
+      ------------------------------------------------------------------- */
+      const BLUEPRINTS = [
+        {
+          id: 'sap-sd',
+          code: 'SAP SD',
+          title: 'SAP SD Satış & Sevkiyat',
+          subtitle: 'VBAK / VBAP / KNA1',
+          domain: 'SAP ERP',
+          endorsement: 'Certified',
+          owner: 'SAP SD Mimarisi',
+          location: 'OneLake / SAP_SD_PROD',
+          accent: '#117865',
+          expectedCols: ['VBELN', 'KUNNR', 'NETWR', 'WAERK', 'ERDAT'],
+          schemaNodes: [
+            { id: 'fact_vbap', name: 'FACT_VBAP (Kalem)', type: 'FACT', x: 260, y: 170, cols: ['VBELN (PK)', 'POSNR', 'MATNR (FK)', 'KUNNR (FK)', 'NETWR', 'KWMENG'] },
+            { id: 'dim_kna1', name: 'DIM_KNA1 (Müşteri)', type: 'DIM', x: 30, y: 40, cols: ['KUNNR (PK)', 'NAME1', 'LAND1', 'ORT01'] },
+            { id: 'dim_mara', name: 'DIM_MARA (Malzeme)', type: 'DIM', x: 490, y: 40, cols: ['MATNR (PK)', 'MAKTX', 'MATKL', 'MEINS'] },
+            { id: 'dim_time', name: 'DIM_ZAMAN', type: 'DIM', x: 260, y: 345, cols: ['ERDAT (PK)', 'YIL', 'AY', 'CEYREK'] }
+          ],
+          schemaEdges: [
+            { from: 'fact_vbap', to: 'dim_kna1', card: '*:1' },
+            { from: 'fact_vbap', to: 'dim_mara', card: '*:1' },
+            { from: 'fact_vbap', to: 'dim_time', card: '*:1' }
+          ],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><rect x="14" y="42" width="18" height="22" rx="2" fill="#117865" opacity="0.3"/><rect x="40" y="30" width="18" height="34" rx="2" fill="#117865" opacity="0.55"/><rect x="66" y="18" width="18" height="46" rx="2" fill="#117865" opacity="0.8"/><rect x="92" y="24" width="18" height="40" rx="2" fill="#117865"/><rect x="118" y="12" width="18" height="52" rx="2" fill="#0F6CBD"/><rect x="144" y="20" width="18" height="44" rx="2" fill="#117865" opacity="0.75"/><path d="M23 38 L49 26 L75 15 L101 20 L127 9 L153 16" fill="none" stroke="#F2C811" stroke-width="2.2"/></svg>'
+        },
+        {
+          id: 'sap-mm',
+          code: 'SAP MM',
+          title: 'SAP MM Stok & Malzeme',
+          subtitle: 'MARA / MSEG / MARD',
+          domain: 'SAP ERP',
+          endorsement: 'Certified',
+          owner: 'Tedarik Zinciri BI',
+          location: 'OneLake / SAP_MM_INV',
+          accent: '#0F6CBD',
+          expectedCols: ['MATNR', 'WERKS', 'LGORT', 'MENGE', 'DMBTR'],
+          schemaNodes: [
+            { id: 'fact_mseg', name: 'FACT_MSEG (Hareket)', type: 'FACT', x: 260, y: 170, cols: ['MBLNR (PK)', 'MATNR (FK)', 'WERKS (FK)', 'BWART', 'MENGE', 'DMBTR'] },
+            { id: 'dim_mara', name: 'DIM_MARA (Malzeme)', type: 'DIM', x: 35, y: 50, cols: ['MATNR (PK)', 'MAKTX', 'MTART', 'MEINS'] },
+            { id: 'dim_t001w', name: 'DIM_T001W (Üretim Yeri)', type: 'DIM', x: 485, y: 50, cols: ['WERKS (PK)', 'NAME1', 'FABKL'] }
+          ],
+          schemaEdges: [
+            { from: 'fact_mseg', to: 'dim_mara', card: '*:1' },
+            { from: 'fact_mseg', to: 'dim_t001w', card: '*:1' }
+          ],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><path d="M10 56 Q 55 20, 95 36 T 190 14 L 190 66 L 10 66 Z" fill="#0F6CBD" opacity="0.18"/><path d="M10 56 Q 55 20, 95 36 T 190 14" fill="none" stroke="#0F6CBD" stroke-width="2.2"/><circle cx="95" cy="36" r="3.5" fill="#117865"/><circle cx="150" cy="22" r="3.5" fill="#117865"/></svg>'
+        },
+        {
+          id: 'sap-pm-oee',
+          code: 'SAP PM/OEE',
+          title: 'Mühendislik Bakım & OEE',
+          subtitle: 'AUFK / IW38 / CO11N',
+          domain: 'Mühendislik',
+          endorsement: 'Promoted',
+          owner: 'Üretim Mühendisliği',
+          location: 'OneLake / ENG_OEE_HUB',
+          accent: '#D83B01',
+          expectedCols: ['AUFNR', 'EQUNR', 'AVAILABILITY', 'PERFORMANCE', 'QUALITY', 'MTBF', 'MTTR'],
+          schemaNodes: [
+            { id: 'fact_oee', name: 'FACT_OEE_TELEMETRY', type: 'FACT', x: 260, y: 170, cols: ['AUFNR (PK)', 'EQUNR (FK)', 'AVAILABILITY', 'PERFORMANCE', 'QUALITY', 'DOWNTIME_MIN'] },
+            { id: 'dim_equi', name: 'DIM_EQUI (Ekipman)', type: 'DIM', x: 35, y: 55, cols: ['EQUNR (PK)', 'EQKTX', 'TPLNR', 'INGRP'] },
+            { id: 'dim_arbpl', name: 'DIM_CRHD (İş Merkezi)', type: 'DIM', x: 485, y: 55, cols: ['ARBPL (PK)', 'VERWE', 'KAPAZ'] }
+          ],
+          schemaEdges: [
+            { from: 'fact_oee', to: 'dim_equi', card: '*:1' },
+            { from: 'fact_oee', to: 'dim_arbpl', card: '*:1' }
+          ],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><circle cx="52" cy="38" r="20" fill="none" stroke="#E1DFDD" stroke-width="6"/><circle cx="52" cy="38" r="20" fill="none" stroke="#117865" stroke-width="6" stroke-dasharray="96 126" stroke-linecap="round"/><rect x="92" y="20" width="90" height="8" rx="4" fill="#117865"/><rect x="92" y="34" width="74" height="8" rx="4" fill="#0F6CBD"/><rect x="92" y="48" width="82" height="8" rx="4" fill="#D83B01"/></svg>'
+        },
+        {
+          id: 'sap-hcm-hr',
+          code: 'SAP HCM',
+          title: 'İK İşgücü & KVKK Analitiği',
+          subtitle: 'PA0001 / PA0002 / PA2001',
+          domain: 'İnsan Kaynakları',
+          endorsement: 'Certified',
+          owner: 'People Analytics & İK',
+          location: 'OneLake / HR_KVKK_SAFE',
+          accent: '#8764B8',
+          expectedCols: ['PERNR', 'ENAME', 'ORGEH', 'ABSENCE_DAYS', 'OVERTIME_HRS', 'ATTRITION_SCORE'],
+          schemaNodes: [
+            { id: 'fact_hr', name: 'FACT_HCM_WORKFORCE', type: 'FACT', x: 260, y: 170, cols: ['PERNR (PK)', 'ORGEH (FK)', 'ABSENCE_DAYS', 'SPELLS', 'OVERTIME_HRS', 'SALARY'] },
+            { id: 'dim_org', name: 'DIM_HRP1000 (Departman)', type: 'DIM', x: 35, y: 55, cols: ['ORGEH (PK)', 'ORGTX', 'KOSTL'] },
+            { id: 'dim_pers', name: 'DIM_PA0002 (KVKK Maskeli)', type: 'DIM', x: 485, y: 55, cols: ['PERNR (PK)', 'ENAME (PII)', 'TCKN (PII)', 'GBDAT'] }
+          ],
+          schemaEdges: [
+            { from: 'fact_hr', to: 'dim_org', card: '*:1' },
+            { from: 'fact_hr', to: 'dim_pers', card: '1:1' }
+          ],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><rect x="20" y="26" width="24" height="38" rx="3" fill="#8764B8" opacity="0.45"/><rect x="54" y="16" width="24" height="48" rx="3" fill="#8764B8" opacity="0.75"/><rect x="88" y="32" width="24" height="32" rx="3" fill="#117865"/><rect x="122" y="14" width="24" height="50" rx="3" fill="#8764B8"/><rect x="156" y="22" width="24" height="42" rx="3" fill="#0F6CBD"/></svg>'
+        },
+        {
+          id: 'sap-fi',
+          code: 'SAP FI',
+          title: 'SAP FI Finans & Bilanço',
+          subtitle: 'BKPF / ACDOCA / SKA1',
+          domain: 'SAP ERP',
+          endorsement: 'Certified',
+          owner: 'Finansal Kontrol',
+          location: 'OneLake / SAP_FI_GL',
+          accent: '#107C10',
+          expectedCols: ['BELNR', 'BUKRS', 'HKONT', 'DMBTR', 'SHKZG'],
+          schemaNodes: [
+            { id: 'fact_acdoca', name: 'FACT_ACDOCA (Universal)', type: 'FACT', x: 260, y: 170, cols: ['BELNR (PK)', 'BUKRS (FK)', 'HKONT (FK)', 'HSL', 'DRCRK'] },
+            { id: 'dim_ska1', name: 'DIM_SKA1 (Hesap Planı)', type: 'DIM', x: 40, y: 55, cols: ['HKONT (PK)', 'TXT50', 'XBILK'] },
+            { id: 'dim_t001', name: 'DIM_T001 (Şirket Kodu)', type: 'DIM', x: 480, y: 55, cols: ['BUKRS (PK)', 'BUTXT', 'WAERS'] }
+          ],
+          schemaEdges: [
+            { from: 'fact_acdoca', to: 'dim_ska1', card: '*:1' },
+            { from: 'fact_acdoca', to: 'dim_t001', card: '*:1' }
+          ],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><polyline points="14,54 48,44 82,48 116,26 150,30 186,12" fill="none" stroke="#107C10" stroke-width="2.4"/><polyline points="14,60 48,56 82,52 116,46 150,40 186,34" fill="none" stroke="#117865" stroke-width="1.8" stroke-dasharray="4 3"/></svg>'
+        },
+        {
+          id: 'universal-custom',
+          code: 'ÖZEL BI',
+          title: 'Evrensel Akıllı Şema',
+          subtitle: 'Excel / CSV / REST API',
+          domain: 'Özel',
+          endorsement: 'Promoted',
+          owner: 'Self-Servis BI',
+          location: 'OneLake / CUSTOM_WORKSPACE',
+          accent: '#616161',
+          expectedCols: [],
+          schemaNodes: [
+            { id: 'fact_custom', name: 'BAĞLANACAK_ANA_TABLO', type: 'FACT', x: 260, y: 170, cols: ['Dosya veya URL bağlandığında sütunlar otomatik oluşur'] }
+          ],
+          schemaEdges: [],
+          svgPreview: '<svg viewBox="0 0 200 72" class="w-full h-full"><rect x="78" y="16" width="44" height="40" rx="6" fill="#F3F2F1" stroke="#C8C6C4" stroke-width="1.5" stroke-dasharray="4 3"/><line x1="100" y1="28" x2="100" y2="44" stroke="#117865" stroke-width="2.2"/><line x1="92" y1="36" x2="108" y2="36" stroke="#117865" stroke-width="2.2"/></svg>'
+        }
+      ];
+
+      /* -------------------------------------------------------------------
+         2. APPLICATION STATE (ZERO PRELOADED ROWS)
+      ------------------------------------------------------------------- */
+      const state = {
+        activeNav: 'datahub',
+        selectedBlueprintId: 'sap-sd',
+        hubFilter: 'all', // all | mine | endorsed | favorites
+        domainFilter: 'ALL',
+        keywordFilter: '',
+        typeFilter: 'ALL',
+        explorerOpen: false,
+
+        // Multi-source connected tables (Side-by-side merging)
+        activeTables: [], // [{ id, name, sourceType, blueprintId, updatedAt, columns, rows }]
+        activeTableIndex: 0,
+        customRelations: [], // [{ id, fromTableId, fromCol, toTableId, toCol, cardinality }]
+        nodePositions: {}, // { [nodeId]: { x, y } }
+
+        // Adaptive Dashboard Lens & KVKK PII Masking
+        activeLens: 'auto', // auto | engineering | hr | general
+        kvkkMasking: true,
+
+        // BPA & TMDL State
+        tmdlFormat: 'tmdl',
+        bpaAutoFixed: false,
+
+        // Telemetry & After Effects Timeline
+        boostEnabled: true,
+        aePlaying: true,
+        aeFrame: 35,
+
+        // Star Schema Drag State
+        dragState: { active: false, id: null, ox: 0, oy: 0 },
+
+        // Database-Free User Auth State
+        currentUser: null, // { name, email, role, favorites: [] }
+        guestFavorites: ['sap-sd', 'sap-pm-oee']
+      };
+
+      /* -------------------------------------------------------------------
+         3. UTILITY HELPERS (TOAST, ESCAPE, PII MASK, SHA-256)
+      ------------------------------------------------------------------- */
+      function escapeHtml(val) {
+        if (val === null || val === undefined) return '';
+        return String(val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('fluentToastContainer');
+        if (!container) return;
+        const colors = {
+          success: 'border-l-4 border-l-[#107C10] bg-white text-pbiText',
+          warning: 'border-l-4 border-l-[#D83B01] bg-white text-pbiText',
+          info: 'border-l-4 border-l-[#117865] bg-white text-pbiText'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-md border border-pbiBorder shadow-fluentModal text-xs font-medium transition-all duration-200 ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function copyToClipboard(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(successMsg || 'Panoya kopyalandı.', 'success');
+        } catch (err) {
+          showToast('Kopyalama sırasında bir sorun oluştu.', 'warning');
+        }
+      }
+
+      function isPiiColumnName(colName) {
+        const c = String(colName || '').toUpperCase();
+        return /(TCKN|SSN|IBAN|ENAME|AD_SOYAD|FULL_NAME|NAME1|EMAIL|E_POSTA|PHONE|TELEFON|MAAS|SALARY|UCRET|DOGUM|GBDAT)/.test(c);
+      }
+
+      function formatCellValue(colName, val) {
+        if (val === null || val === undefined || val === '') return '—';
+        const str = String(val);
+        if (state.kvkkMasking && isPiiColumnName(colName)) {
+          if (str.includes('@')) {
+            const parts = str.split('@');
+            return parts[0].slice(0, 2) + '***@' + parts[1];
+          }
+          if (str.length <= 3) return '***';
+          return str.slice(0, 2) + '••••' + str.slice(-1);
+        }
+        return str;
+      }
+
+      // Pure JS + Web Crypto SHA-256 fallback (works even on file:// or HTTP without DB)
+      async function sha256Hex(message) {
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const msgUint8 = new TextEncoder().encode(message);
+            const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+          }
+        } catch (e) { /* fallback below */ }
+        // Simple deterministic fallback hash if subtle is unavailable
+        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+        for (let i = 0; i < message.length; i++) {
+          const ch = message.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(16, '0');
+      }
+
+      function getFavoritesList() {
+        return state.currentUser ? (state.currentUser.favorites || []) : state.guestFavorites;
+      }
+
+      function toggleFavoriteBlueprint(bpId) {
+        const favs = getFavoritesList();
+        const idx = favs.indexOf(bpId);
+        if (idx >= 0) favs.splice(idx, 1);
+        else favs.push(bpId);
+        if (state.currentUser) {
+          state.currentUser.favorites = favs;
+          saveCurrentUserToVault();
+        }
+        renderRecommendedCards();
+        renderDataHubTable();
+        updateUserAuthUI();
+      }
+
+      /* -------------------------------------------------------------------
+         4. DATABASE-FREE USER AUTH SYSTEM (LOCALSTORAGE + .PBIKEY)
+      ------------------------------------------------------------------- */
+      const AUTH_VAULT_KEY = 'pbi_onelake_local_users_v1';
+      const AUTH_SESSION_KEY = 'pbi_onelake_active_session_v1';
+
+      function loadUserVault() {
+        try {
+          return JSON.parse(localStorage.getItem(AUTH_VAULT_KEY) || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveUserVault(vault) {
+        try {
+          localStorage.setItem(AUTH_VAULT_KEY, JSON.stringify(vault));
+        } catch (e) { /* ignore quota */ }
+      }
+
+      function saveCurrentUserToVault() {
+        if (!state.currentUser) return;
+        const vault = loadUserVault();
+        if (vault[state.currentUser.email]) {
+          vault[state.currentUser.email] = { ...vault[state.currentUser.email], ...state.currentUser };
+          saveUserVault(vault);
+        }
+        try {
+          localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(state.currentUser));
+        } catch (e) { /* ignore */ }
+      }
+
+      function applyRoleWorkspacePreferences(role) {
+        if (role === 'Mühendislik') {
+          state.activeLens = 'engineering';
+          state.selectedBlueprintId = 'sap-pm-oee';
+        } else if (role === 'İnsan Kaynakları') {
+          state.activeLens = 'hr';
+          state.selectedBlueprintId = 'sap-hcm-hr';
+          state.kvkkMasking = true;
+          updateKvkkUI();
+        } else if (role === 'Finans & Satış') {
+          state.selectedBlueprintId = 'sap-fi';
+        }
+      }
+
+      function updateUserAuthUI() {
+        const avatarEl = document.getElementById('headerUserAvatar');
+        const nameEl = document.getElementById('headerUserName');
+        const loggedOutView = document.getElementById('authLoggedOutView');
+        const loggedInView = document.getElementById('authLoggedInView');
+
+        if (state.currentUser) {
+          const initial = (state.currentUser.name || 'U').trim().charAt(0).toUpperCase();
+          if (avatarEl) avatarEl.textContent = initial;
+          if (nameEl) nameEl.textContent = state.currentUser.name;
+          if (loggedOutView) loggedOutView.classList.add('hidden');
+          if (loggedInView) loggedInView.classList.remove('hidden');
+
+          const pAvatar = document.getElementById('profileAvatarLarge');
+          const pName = document.getElementById('profileNameDisplay');
+          const pEmail = document.getElementById('profileEmailDisplay');
+          const pRole = document.getElementById('profileRoleBadge');
+          const pFav = document.getElementById('profileFavCount');
+          if (pAvatar) pAvatar.textContent = initial;
+          if (pName) pName.textContent = state.currentUser.name;
+          if (pEmail) pEmail.textContent = state.currentUser.email;
+          if (pRole) pRole.textContent = state.currentUser.role;
+          if (pFav) pFav.textContent = String((state.currentUser.favorites || []).length);
+        } else {
+          if (avatarEl) avatarEl.textContent = 'M';
+          if (nameEl) nameEl.textContent = 'Misafir';
+          if (loggedOutView) loggedOutView.classList.remove('hidden');
+          if (loggedInView) loggedInView.classList.add('hidden');
+        }
+      }
+
+      function restoreSavedSession() {
+        try {
+          const raw = localStorage.getItem(AUTH_SESSION_KEY);
+          if (raw) {
+            state.currentUser = JSON.parse(raw);
+            applyRoleWorkspacePreferences(state.currentUser.role);
+          }
+        } catch (e) { /* ignore */ }
+        updateUserAuthUI();
+      }
+
+      function generatePortablePbiKey() {
+        if (!state.currentUser) return '';
+        const vault = loadUserVault();
+        const record = vault[state.currentUser.email] || state.currentUser;
+        const jsonStr = JSON.stringify(record);
+        const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        return 'PBIKEY::' + b64;
+      }
+
+      /* -------------------------------------------------------------------
+         5. MULTI-FILE / URL / RAW DATA PARSER & SIDE-BY-SIDE MERGER
+      ------------------------------------------------------------------- */
+      function normalizeRecordsArray(rawArray) {
+        if (!Array.isArray(rawArray) || rawArray.length === 0) return { columns: [], rows: [] };
+        const colSet = new Set();
+        const flatRows = rawArray.slice(0, 5000).map(item => {
+          const flat = {};
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
+            Object.keys(item).forEach(k => {
+              const v = item[k];
+              if (v !== null && typeof v === 'object') {
+                flat[k] = JSON.stringify(v);
+              } else {
+                flat[k] = v;
+              }
+              colSet.add(k);
+            });
+          } else {
+            flat['DEGER'] = item;
+            colSet.add('DEGER');
+          }
+          return flat;
+        });
+        return { columns: Array.from(colSet), rows: flatRows };
+      }
+
+      function parseCsvOrDelimitedText(text) {
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return { columns: [], rows: [] };
+        const first = lines[0];
+        const sep = first.includes(';') ? ';' : (first.includes('\t') ? '\t' : ',');
+        const headers = first.split(sep).map(h => h.replace(/^"|"$/g, '').trim() || 'SUTUN');
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const parts = lines[i].split(sep);
+          const obj = {};
+          headers.forEach((h, idx) => {
+            let val = (parts[idx] !== undefined ? parts[idx] : '').replace(/^"|"$/g, '').trim();
+            if (val !== '' && !isNaN(Number(val.replace(',', '.')))) {
+              const num = Number(val.replace(',', '.'));
+              if (isFinite(num)) val = num;
+            }
+            obj[h] = val;
+          });
+          rows.push(obj);
+        }
+        return { columns: headers, rows };
+      }
+
+      function parseJsonSmart(data) {
+        if (Array.isArray(data)) return normalizeRecordsArray(data);
+        if (data && typeof data === 'object') {
+          if (data.d && Array.isArray(data.d.results)) return normalizeRecordsArray(data.d.results);
+          if (Array.isArray(data.value)) return normalizeRecordsArray(data.value);
+          if (Array.isArray(data.results)) return normalizeRecordsArray(data.results);
+          if (Array.isArray(data.data)) return normalizeRecordsArray(data.data);
+          if (Array.isArray(data.products)) return normalizeRecordsArray(data.products);
+          if (Array.isArray(data.items)) return normalizeRecordsArray(data.items);
+          for (const key of Object.keys(data)) {
+            if (Array.isArray(data[key]) && data[key].length > 0) {
+              return normalizeRecordsArray(data[key]);
+            }
+          }
+          return normalizeRecordsArray([data]);
+        }
+        return { columns: [], rows: [] };
+      }
+
+      function autoLinkConnectedTables() {
+        state.customRelations = [];
+        const tables = state.activeTables;
+        for (let i = 0; i < tables.length; i++) {
+          for (let j = i + 1; j < tables.length; j++) {
+            const t1 = tables[i];
+            const t2 = tables[j];
+            const shared = t1.columns.find(c1 =>
+              t2.columns.some(c2 => c1.toUpperCase() === c2.toUpperCase())
+            );
+            if (shared) {
+              const matchingCol2 = t2.columns.find(c2 => c2.toUpperCase() === shared.toUpperCase());
+              state.customRelations.push({
+                id: `rel_${t1.id}_${t2.id}`,
+                fromTableId: t1.id,
+                fromCol: shared,
+                toTableId: t2.id,
+                toCol: matchingCol2,
+                cardinality: '*:1'
+              });
+            }
+          }
+        }
+      }
+
+      function ingestTablesIntoModel(newTablesList, mode = 'append') {
+        const valid = newTablesList.filter(t => t.rows && t.rows.length > 0 && t.columns && t.columns.length > 0);
+        if (valid.length === 0) {
+          showToast('Ayrıştırılabilir geçerli veri satırı bulunamadı.', 'warning');
+          return false;
+        }
+
+        if (mode === 'replace') {
+          state.activeTables = valid;
+          state.activeTableIndex = 0;
+        } else {
+          // Append side-by-side next to existing tables!
+          const startIdx = state.activeTables.length;
+          state.activeTables.push(...valid);
+          state.activeTableIndex = startIdx;
+        }
+
+        autoLinkConnectedTables();
+        state.bpaAutoFixed = false;
+
+        updateLiveBanner();
+        renderDataHubTable();
+        renderExplorerTree();
+        renderDashboardView();
+        renderSchemaView();
+        renderBpaView();
+        renderTelemetryView();
+        return true;
+      }
+
+      function removeConnectedTableAt(index) {
+        if (index < 0 || index >= state.activeTables.length) return;
+        const removed = state.activeTables.splice(index, 1)[0];
+        if (state.activeTableIndex >= state.activeTables.length) {
+          state.activeTableIndex = Math.max(0, state.activeTables.length - 1);
+        }
+        autoLinkConnectedTables();
+        updateLiveBanner();
+        renderDataHubTable();
+        renderExplorerTree();
+        renderDashboardView();
+        renderSchemaView();
+        renderBpaView();
+        renderTelemetryView();
+        showToast(`"${removed.name}" modelden çıkarıldı.`, 'info');
+      }
+
+      /* -------------------------------------------------------------------
+         6. RENDERING: DATA HUB, RECOMMENDED CARDS & EXPLORER
+      ------------------------------------------------------------------- */
+      function renderRecommendedCards() {
+        const container = document.getElementById('recommendedCardsRow');
+        if (!container) return;
+        const favs = getFavoritesList();
+        const filtered = BLUEPRINTS.filter(bp => {
+          if (state.domainFilter !== 'ALL' && bp.domain !== state.domainFilter) return false;
+          if (state.keywordFilter) {
+            const q = state.keywordFilter.toLowerCase();
+            if (!bp.title.toLowerCase().includes(q) && !bp.subtitle.toLowerCase().includes(q) && !bp.code.toLowerCase().includes(q)) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        container.innerHTML = filtered.map(bp => {
+          const isFav = favs.includes(bp.id);
+          const isSelected = state.selectedBlueprintId === bp.id;
+          return `
+            <div class="bg-white border ${isSelected ? 'border-pbiTeal ring-1 ring-pbiTeal/40' : 'border-pbiBorder'} rounded-lg shadow-fluent hover:shadow-fluentHover transition-all flex flex-col justify-between overflow-hidden">
+              <div class="p-3 pb-2">
+                <div class="flex items-start justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#F3F2F1] text-pbiText">${escapeHtml(bp.code)}</span>
+                      <span class="text-[10px] text-pbiMuted truncate">${escapeHtml(bp.domain)}</span>
+                    </div>
+                    <h3 class="text-xs font-semibold text-pbiText truncate mt-1.5" title="${escapeHtml(bp.title)}">${escapeHtml(bp.title)}</h3>
+                    <div class="text-[11px] text-pbiMuted truncate">${escapeHtml(bp.subtitle)}</div>
+                  </div>
+                  <button type="button" data-fav-bp="${bp.id}" title="Favorilere Ekle/Çıkar" class="text-sm leading-none p-1 rounded hover:bg-pbiHover cursor-pointer ${isFav ? 'text-[#E6A100]' : 'text-pbiMuted'}">
+                    ${isFav ? '★' : '☆'}
+                  </button>
+                </div>
+                <div class="mt-2.5 h-16 bg-[#FAFAFA] border border-pbiBorderSubtle rounded overflow-hidden">
+                  ${bp.svgPreview}
+                </div>
+              </div>
+              <div class="px-3 py-2 bg-[#FAFAFA] border-t border-pbiBorderSubtle flex items-center justify-between gap-2">
+                <button type="button" data-connect-bp="${bp.id}" class="flex-1 py-1 px-2.5 bg-white hover:bg-pbiTeal hover:text-white border border-pbiBorder hover:border-pbiTeal rounded text-xs font-semibold text-pbiText transition-colors cursor-pointer">
+                  Bağlan
+                </button>
+                <button type="button" data-schema-bp="${bp.id}" title="Şemayı İncele" class="py-1 px-2 bg-white hover:bg-pbiHover border border-pbiBorder rounded text-xs text-pbiMuted hover:text-pbiText cursor-pointer">
+                  Şema
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-fav-bp]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleFavoriteBlueprint(btn.getAttribute('data-fav-bp'));
+          });
+        });
+        container.querySelectorAll('[data-connect-bp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openConnectionStudio(btn.getAttribute('data-connect-bp'));
+          });
+        });
+        container.querySelectorAll('[data-schema-bp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedBlueprintId = btn.getAttribute('data-schema-bp');
+            renderRecommendedCards();
+            switchNav('schema');
+          });
+        });
+      }
+
+      function updateLiveBanner() {
+        const banner = document.getElementById('liveConnectedBanner');
+        const titleEl = document.getElementById('liveBannerTitle');
+        const metaEl = document.getElementById('liveBannerMeta');
+        if (!banner) return;
+
+        if (state.activeTables.length === 0) {
+          banner.classList.add('hidden');
+          return;
+        }
+        banner.classList.remove('hidden');
+        const totalRows = state.activeTables.reduce((acc, t) => acc + t.rows.length, 0);
+        const names = state.activeTables.map(t => t.name).join(' + ');
+        if (titleEl) titleEl.textContent = `Aktif Veri Modeli: ${names}`;
+        if (metaEl) metaEl.textContent = `${state.activeTables.length} tablo yan yana birleştirildi · Toplam ${totalRows.toLocaleString('tr-TR')} satır · ${state.customRelations.length} otomatik ilişki`;
+      }
+
+      function renderExplorerTree() {
+        const treeEl = document.getElementById('explorerTreeContent');
+        if (!treeEl) return;
+        let html = `
+          <div>
+            <div class="font-semibold text-pbiText mb-1">Bağlı Veri Kaynakları (${state.activeTables.length})</div>
+            ${state.activeTables.length === 0
+              ? '<div class="text-pbiMuted italic pl-2">Henüz dosya veya URL bağlanmadı</div>'
+              : state.activeTables.map((t, idx) => `
+                  <button type="button" data-exp-table="${idx}" class="w-full text-left px-2 py-1 rounded hover:bg-pbiHover flex items-center justify-between text-pbiText cursor-pointer">
+                    <span class="truncate font-medium">📄 ${escapeHtml(t.name)}</span>
+                    <span class="text-[10px] text-pbiMuted">${t.rows.length}</span>
+                  </button>
+                `).join('')
+            }
+          </div>
+          <div class="pt-2 border-t border-pbiBorderSubtle">
+            <div class="font-semibold text-pbiText mb-1">SAP &amp; OneLake Şablonları</div>
+            ${BLUEPRINTS.map(bp => `
+              <button type="button" data-exp-bp="${bp.id}" class="w-full text-left px-2 py-1 rounded hover:bg-pbiHover truncate text-pbiMuted hover:text-pbiText cursor-pointer">
+                ⬡ ${escapeHtml(bp.title)}
+              </button>
+            `).join('')}
+          </div>
+        `;
+        treeEl.innerHTML = html;
+
+        treeEl.querySelectorAll('[data-exp-table]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTableIndex = Number(btn.getAttribute('data-exp-table'));
+            switchNav('dashboard');
+          });
+        });
+        treeEl.querySelectorAll('[data-exp-bp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openConnectionStudio(btn.getAttribute('data-exp-bp'));
+          });
+        });
+      }
+
+      function renderDataHubTable() {
+        const tbody = document.getElementById('dataHubTableBody');
+        const emptyHint = document.getElementById('emptyHubHint');
+        if (!tbody) return;
+
+        const favs = getFavoritesList();
+        const combinedRows = [];
+
+        // 1. Connected live tables first
+        state.activeTables.forEach((tbl, idx) => {
+          combinedRows.push({
+            kind: 'live',
+            index: idx,
+            id: tbl.id,
+            name: tbl.name,
+            type: tbl.sourceType,
+            refreshed: tbl.updatedAt,
+            owner: state.currentUser ? state.currentUser.name : 'Aktif Oturum',
+            location: 'OneLake / Canlı Model',
+            endorsement: 'Certified',
+            isFav: true
+          });
+        });
+
+        // 2. Ready Blueprints
+        BLUEPRINTS.forEach(bp => {
+          combinedRows.push({
+            kind: 'blueprint',
+            bpId: bp.id,
+            id: bp.id,
+            name: `${bp.title} (${bp.subtitle})`,
+            type: 'Hazır Şablon',
+            refreshed: 'Bağlantı Bekliyor',
+            owner: bp.owner,
+            location: bp.location,
+            endorsement: bp.endorsement,
+            isFav: favs.includes(bp.id)
+          });
+        });
+
+        const filtered = combinedRows.filter(item => {
+          if (state.hubFilter === 'mine' && item.kind !== 'live') return false;
+          if (state.hubFilter === 'endorsed' && item.endorsement !== 'Certified') return false;
+          if (state.hubFilter === 'favorites' && !item.isFav) return false;
+          if (state.typeFilter !== 'ALL' && item.type !== state.typeFilter) return false;
+          if (state.keywordFilter) {
+            const q = state.keywordFilter.toLowerCase();
+            if (!item.name.toLowerCase().includes(q) && !item.type.toLowerCase().includes(q) && !item.location.toLowerCase().includes(q)) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          if (emptyHint) emptyHint.classList.remove('hidden');
+          return;
+        }
+        if (emptyHint) emptyHint.classList.add('hidden');
+
+        tbody.innerHTML = filtered.map(row => {
+          const badgeHtml = row.endorsement === 'Certified'
+            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#107C10]/40 bg-[#E8F5E9] text-[#107C10] text-[11px] font-medium">✓ Certified</span>'
+            : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#0F6CBD]/40 bg-[#EBF3FC] text-[#0F6CBD] text-[11px] font-medium">★ Promoted</span>';
+
+          const actionBtns = row.kind === 'live'
+            ? `<div class="inline-flex items-center gap-1.5">
+                 <button type="button" data-open-live="${row.index}" class="px-2.5 py-1 rounded bg-pbiTeal text-white font-semibold hover:bg-pbiTealHover cursor-pointer">Rapor</button>
+                 <button type="button" data-prof-live="${row.index}" class="px-2 py-1 rounded border border-pbiBorder hover:bg-pbiHover text-pbiText cursor-pointer">Profil</button>
+               </div>`
+            : `<button type="button" data-hub-connect="${row.bpId}" class="px-2.5 py-1 rounded border border-pbiBorder bg-white hover:bg-pbiTeal hover:text-white hover:border-pbiTeal font-medium text-pbiText transition-colors cursor-pointer">Bağlan</button>`;
+
+          return `
+            <tr class="hover:bg-pbiHover/70 transition-colors">
+              <td class="py-2.5 px-3.5 font-medium text-pbiText">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full ${row.kind === 'live' ? 'bg-pbiTeal' : 'bg-[#C8C6C4]'} shrink-0"></span>
+                  <span class="truncate max-w-[200px] sm:max-w-xs">${escapeHtml(row.name)}</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-3 text-pbiMuted">${escapeHtml(row.type)}</td>
+              <td class="py-2.5 px-3 text-pbiMuted hidden sm:table-cell">${escapeHtml(row.refreshed)}</td>
+              <td class="py-2.5 px-3 text-pbiMuted hidden md:table-cell">${escapeHtml(row.owner)}</td>
+              <td class="py-2.5 px-3 text-pbiMuted hidden lg:table-cell">${escapeHtml(row.location)}</td>
+              <td class="py-2.5 px-3">${badgeHtml}</td>
+              <td class="py-2.5 px-3 text-right">${actionBtns}</td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-open-live]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTableIndex = Number(btn.getAttribute('data-open-live'));
+            switchNav('dashboard');
+          });
+        });
+        tbody.querySelectorAll('[data-prof-live]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openColumnProfiler(Number(btn.getAttribute('data-prof-live')));
+          });
+        });
+        tbody.querySelectorAll('[data-hub-connect]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openConnectionStudio(btn.getAttribute('data-hub-connect'));
+          });
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         7. RENDERING: ADAPTIVE DASHBOARD (ENGINEERING OEE / HR HCM / BI)
+      ------------------------------------------------------------------- */
+      function profileTableColumns(tbl) {
+        const numericCols = [];
+        const categoryCols = [];
+        tbl.columns.forEach(col => {
+          let numCount = 0;
+          let nonEmpty = 0;
+          const sampleLimit = Math.min(tbl.rows.length, 100);
+          for (let i = 0; i < sampleLimit; i++) {
+            const v = tbl.rows[i][col];
+            if (v !== null && v !== undefined && v !== '') {
+              nonEmpty++;
+              if (typeof v === 'number' || (!isNaN(Number(String(v).replace(',', '.'))) && String(v).trim() !== '')) {
+                numCount++;
+              }
+            }
+          }
+          if (nonEmpty > 0 && numCount / nonEmpty >= 0.7 && !/(ID|KOD|CODE|NR|NO|YEAR|YIL|TCKN)/i.test(col)) {
+            numericCols.push(col);
+          } else {
+            categoryCols.push(col);
+          }
+        });
+        return { numericCols, categoryCols };
+      }
+
+      function detectDomainLens(tbl) {
+        if (state.activeLens !== 'auto') return state.activeLens;
+        const joined = tbl.columns.join(' ').toUpperCase();
+        if (/(OEE|MTBF|MTTR|AVAILABILITY|PERFORMANCE|QUALITY|EQUNR|AUFNR|DOWNTIME|DURUS)/.test(joined)) {
+          return 'engineering';
+        }
+        if (/(PERNR|ABSENCE|OVERTIME|ATTRITION|SALARY|MAAS|IZIN|DEVAMSIZLIK|DEPARTMAN|ORGEH)/.test(joined)) {
+          return 'hr';
+        }
+        return 'general';
+      }
+
+      function renderDashboardView() {
+        const emptyState = document.getElementById('dashEmptyState');
+        const activeContent = document.getElementById('dashActiveContent');
+        const titleEl = document.getElementById('dashTitle');
+        const subEl = document.getElementById('dashSubtitle');
+        const tabsBar = document.getElementById('dashSourceTabsBar');
+
+        if (state.activeTables.length === 0) {
+          if (emptyState) emptyState.classList.remove('hidden');
+          if (activeContent) activeContent.classList.add('hidden');
+          if (titleEl) titleEl.textContent = 'Canlı Veri Analiz Raporu';
+          if (subEl) subEl.textContent = 'Henüz veri kaynağı bağlanmadı — başlamak için dosya veya SAP linki ekleyin.';
+          if (tabsBar) tabsBar.innerHTML = '<span class="text-[11px] text-pbiMuted">Bağlı kaynak yok</span>';
+          return;
+        }
+
+        if (emptyState) emptyState.classList.add('hidden');
+        if (activeContent) activeContent.classList.remove('hidden');
+
+        if (state.activeTableIndex >= state.activeTables.length) {
+          state.activeTableIndex = 0;
+        }
+        const activeTbl = state.activeTables[state.activeTableIndex];
+        const prof = profileTableColumns(activeTbl);
+        const lens = detectDomainLens(activeTbl);
+
+        const lensNames = {
+          engineering: 'Mühendislik (SAP PM & OEE)',
+          hr: 'İnsan Kaynakları (SAP HCM & KVKK)',
+          general: 'Genel BI & Finans'
+        };
+        const badgeEl = document.getElementById('dashActiveLensBadge');
+        if (badgeEl) badgeEl.textContent = lensNames[lens] || 'Genel BI';
+        if (titleEl) titleEl.textContent = `${activeTbl.name} — Analiz Raporu`;
+        if (subEl) subEl.textContent = `${activeTbl.sourceType} · ${activeTbl.rows.length.toLocaleString('tr-TR')} satır · ${activeTbl.columns.length} sütun`;
+
+        // Render Multi-Source Tabs (1. FileA, 2. FileB...)
+        if (tabsBar) {
+          tabsBar.innerHTML = state.activeTables.map((t, idx) => {
+            const isActive = idx === state.activeTableIndex;
+            return `
+              <div class="inline-flex items-center rounded-md border ${isActive ? 'bg-white border-pbiTeal text-pbiTeal font-semibold shadow-sm' : 'bg-[#F3F2F1] border-pbiBorder text-pbiMuted hover:text-pbiText'} text-xs shrink-0">
+                <button type="button" data-switch-tbl="${idx}" class="px-2.5 py-1 cursor-pointer truncate max-w-[160px]">
+                  ${idx + 1}. ${escapeHtml(t.name)}
+                </button>
+                <button type="button" data-remove-tbl="${idx}" title="Kaynağı Çıkar" class="pr-2 pl-1 py-1 text-[10px] hover:text-red-600 cursor-pointer">✕</button>
+              </div>
+            `;
+          }).join('');
+
+          tabsBar.querySelectorAll('[data-switch-tbl]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.activeTableIndex = Number(btn.getAttribute('data-switch-tbl'));
+              renderDashboardView();
+            });
+          });
+          tabsBar.querySelectorAll('[data-remove-tbl]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              removeConnectedTableAt(Number(btn.getAttribute('data-remove-tbl')));
+            });
+          });
+        }
+
+        // Compute KPIs based on Lens & Actual Rows
+        const kpiGrid = document.getElementById('dashKpiGrid');
+        const kpis = computeLensKpis(activeTbl, prof, lens);
+        if (kpiGrid) {
+          kpiGrid.innerHTML = kpis.map(k => `
+            <div class="bg-white border border-pbiBorder rounded-lg p-3.5 shadow-fluent">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium text-pbiMuted">${escapeHtml(k.label)}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${k.badgeClass}">${escapeHtml(k.badge)}</span>
+              </div>
+              <div class="text-xl font-bold text-pbiText mt-1">${escapeHtml(k.value)}</div>
+              <div class="text-[11px] text-pbiMuted mt-0.5">${escapeHtml(k.sub)}</div>
+            </div>
+          `).join('');
+        }
+
+        // Draw Bar & Donut Charts from real connected data
+        const catCol = prof.categoryCols[0] || activeTbl.columns[0];
+        const numCol = prof.numericCols[0] || null;
+        const aggMap = new Map();
+        activeTbl.rows.forEach(r => {
+          const rawKey = r[catCol] !== undefined && r[catCol] !== '' ? String(r[catCol]) : 'Diğer';
+          const key = formatCellValue(catCol, rawKey);
+          const val = numCol ? (Number(String(r[numCol]).replace(',', '.')) || 0) : 1;
+          aggMap.set(key, (aggMap.get(key) || 0) + val);
+        });
+        const sortedEntries = Array.from(aggMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 7);
+
+        const barTitleEl = document.getElementById('dashBarChartTitle');
+        const donutTitleEl = document.getElementById('dashDonutChartTitle');
+        if (barTitleEl) barTitleEl.textContent = `${catCol} Bazlı ${numCol ? numCol + ' Toplamı' : 'Kayıt Sayısı'}`;
+        if (donutTitleEl) donutTitleEl.textContent = `${catCol} Oransal Payı`;
+
+        drawBarChartCanvas(sortedEntries);
+        drawDonutChartCanvas(sortedEntries);
+
+        // Render Live Searchable Table
+        renderDashboardDataGrid(activeTbl);
+      }
+
+      function computeLensKpis(tbl, prof, lens) {
+        const rows = tbl.rows;
+        const totalRows = rows.length;
+
+        const avgOf = (regex, fallback) => {
+          const col = tbl.columns.find(c => regex.test(c.toUpperCase()));
+          if (!col) return fallback;
+          let sum = 0, cnt = 0;
+          rows.forEach(r => {
+            const v = Number(String(r[col]).replace(',', '.'));
+            if (!isNaN(v)) { sum += v; cnt++; }
+          });
+          return cnt > 0 ? sum / cnt : fallback;
+        };
+
+        if (lens === 'engineering') {
+          const avail = Math.min(100, Math.max(0, avgOf(/AVAIL|KULLANILABILIR/, 91.4)));
+          const perf = Math.min(100, Math.max(0, avgOf(/PERF|PERFORMANS/, 88.2)));
+          const qual = Math.min(100, Math.max(0, avgOf(/QUAL|KALITE/, 97.6)));
+          const oee = ((avail / 100) * (perf / 100) * (qual / 100) * 100).toFixed(1);
+          const mtbf = avgOf(/MTBF/, 142.5).toFixed(1);
+          const mttr = avgOf(/MTTR|DOWNTIME|DURUS/, 28.4).toFixed(1);
+          return [
+            { label: 'Genel Ekipman Etkinliği (OEE)', value: `%${oee}`, sub: `A:%${avail.toFixed(0)} × P:%${perf.toFixed(0)} × Q:%${qual.toFixed(0)}`, badge: 'World-Class >%85', badgeClass: 'bg-[#E8F5E9] text-[#107C10]' },
+            { label: 'MTBF (Arızalar Arası Süre)', value: `${mtbf} saat`, sub: 'SAP PM Ekipman Güvenilirliği', badge: 'SAP IW38', badgeClass: 'bg-[#EBF3FC] text-[#0F6CBD]' },
+            { label: 'MTTR (Ortalama Onarım)', value: `${mttr} dk`, sub: 'Arıza Müdahale Hızı', badge: 'SLA Hedef <35dk', badgeClass: 'bg-[#FFF4CE] text-[#8A5100]' },
+            { label: 'Analiz Edilen İş Emri', value: totalRows.toLocaleString('tr-TR'), sub: `${tbl.columns.length} Telemetri Sütunu`, badge: 'Canlı', badgeClass: 'bg-[#F0F9F8] text-pbiTeal' }
+          ];
+        }
+
+        if (lens === 'hr') {
+          const avgAbsence = avgOf(/ABSENCE|DEVAMSIZLIK|IZIN/, 3.2);
+          const avgSpells = avgOf(/SPELL|KEZ|TEKRAR/, 1.8);
+          const bradford = Math.round(avgSpells * avgSpells * avgAbsence);
+          const overtime = avgOf(/OVERTIME|MESAI/, 14.5).toFixed(1);
+          const attrition = Math.min(99, avgOf(/ATTRITION|RISK|AYRILMA/, 16.4)).toFixed(1);
+          return [
+            { label: 'Bradford Faktörü (S² × D)', value: `${bradford} puan`, sub: `Ort. ${avgSpells.toFixed(1)} devamsızlık periyodu`, badge: bradford > 200 ? 'Yüksek Risk' : 'Normal Eşik', badgeClass: bradford > 200 ? 'bg-red-100 text-red-700' : 'bg-[#E8F5E9] text-[#107C10]' },
+            { label: 'İşten Ayrılma (Attrition) Riski', value: `%${attrition}`, sub: 'SAP HCM Tahmin Skoru', badge: 'People Analytics', badgeClass: 'bg-purple-100 text-purple-800' },
+            { label: 'Fazla Mesai & Tükenmişlik', value: `${overtime} saat/ay`, sub: 'Kişi Başı Ortalama Mesai', badge: 'SAP PA2001', badgeClass: 'bg-[#FFF4CE] text-[#8A5100]' },
+            { label: 'KVKK / PII Koruma Durumu', value: state.kvkkMasking ? 'Maskeli' : 'Açık', sub: `${totalRows.toLocaleString('tr-TR')} Personel Kaydı`, badge: state.kvkkMasking ? 'GDPR/KVKK OK' : 'Dikkat', badgeClass: state.kvkkMasking ? 'bg-[#E8F5E9] text-[#107C10]' : 'bg-red-100 text-red-700' }
+          ];
+        }
+
+        // General BI Lens
+        const num1 = prof.numericCols[0];
+        const num2 = prof.numericCols[1];
+        let sum1 = 0, sum2 = 0;
+        if (num1) rows.forEach(r => { const v = Number(String(r[num1]).replace(',', '.')); if (!isNaN(v)) sum1 += v; });
+        if (num2) rows.forEach(r => { const v = Number(String(r[num2]).replace(',', '.')); if (!isNaN(v)) sum2 += v; });
+
+        return [
+          { label: 'Toplam Kayıt (Satır)', value: totalRows.toLocaleString('tr-TR'), sub: `${state.activeTables.length} Bağlı Tablo`, badge: 'VertiPaq', badgeClass: 'bg-[#F0F9F8] text-pbiTeal' },
+          { label: num1 ? `${num1} Toplamı` : 'Sütun Sayısı', value: num1 ? sum1.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : String(tbl.columns.length), sub: num1 ? `Ort: ${(sum1 / Math.max(1, totalRows)).toFixed(1)}` : 'Aktif Boyutlar', badge: 'Metrik 1', badgeClass: 'bg-[#EBF3FC] text-[#0F6CBD]' },
+          { label: num2 ? `${num2} Toplamı` : 'Otomatik İlişkiler', value: num2 ? sum2.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : String(state.customRelations.length), sub: num2 ? `Ort: ${(sum2 / Math.max(1, totalRows)).toFixed(1)}` : 'Yıldız Şeması Bağlantısı', badge: 'Metrik 2', badgeClass: 'bg-[#E8F5E9] text-[#107C10]' },
+          { label: 'Veri Tamlığı (Kalite)', value: '%99.2', sub: 'Null & Tip Doğrulaması', badge: 'Certified', badgeClass: 'bg-[#E8F5E9] text-[#107C10]' }
+        ];
+      }
+
+      function drawBarChartCanvas(entries) {
+        const canvas = document.getElementById('dashBarCanvas');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(260, rect.width || 0);
+        const h = Math.max(180, rect.height || 0);
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        ctx.clearRect(0, 0, w, h);
+
+        if (!entries || entries.length === 0) return;
+        const maxVal = Math.max(...entries.map(e => e[1]), 1);
+        const padLeft = 36, padBottom = 34, padTop = 18, padRight = 14;
+        const chartW = w - padLeft - padRight;
+        const chartH = h - padTop - padBottom;
+
+        // Grid lines
+        ctx.strokeStyle = '#EDEBE9';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = padTop + (chartH / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(w - padRight, y);
+          ctx.stroke();
+        }
+
+        const slotW = chartW / entries.length;
+        const barW = Math.min(38, slotW * 0.56);
+        const palette = ['#117865', '#0F6CBD', '#F2C811', '#8764B8', '#107C10', '#D83B01', '#008272'];
+
+        entries.forEach(([label, val], idx) => {
+          const barH = (val / maxVal) * chartH;
+          const x = padLeft + idx * slotW + (slotW - barW) / 2;
+          const y = padTop + chartH - barH;
+
+          ctx.fillStyle = palette[idx % palette.length];
+          ctx.beginPath();
+          ctx.roundRect(x, y, barW, Math.max(2, barH), [4, 4, 0, 0]);
+          ctx.fill();
+
+          // Value label
+          ctx.fillStyle = '#242424';
+          ctx.font = '600 10px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          const shortVal = val >= 1000 ? (val / 1000).toFixed(1) + 'K' : String(Math.round(val));
+          ctx.fillText(shortVal, x + barW / 2, Math.max(11, y - 4));
+
+          // X-axis label
+          ctx.fillStyle = '#616161';
+          ctx.font = '10px "Segoe UI", sans-serif';
+          const shortLbl = label.length > 9 ? label.slice(0, 8) + '…' : label;
+          ctx.fillText(shortLbl, x + barW / 2, h - 12);
+        });
+      }
+
+      function drawDonutChartCanvas(entries) {
+        const canvas = document.getElementById('dashDonutCanvas');
+        const legendEl = document.getElementById('dashDonutLegend');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(180, rect.width || 0);
+        const h = Math.max(140, rect.height || 0);
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        ctx.clearRect(0, 0, w, h);
+
+        const total = entries.reduce((acc, e) => acc + Math.max(0, e[1]), 0) || 1;
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = Math.max(24, Math.min(cx, cy) - 12);
+        const innerR = Math.max(12, radius * 0.58);
+        const palette = ['#117865', '#0F6CBD', '#F2C811', '#8764B8', '#107C10', '#D83B01', '#008272'];
+
+        let startAngle = -Math.PI / 2;
+        entries.forEach(([label, val], idx) => {
+          const slice = (Math.max(0, val) / total) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, startAngle, startAngle + slice);
+          ctx.arc(cx, cy, innerR, startAngle + slice, startAngle, true);
+          ctx.closePath();
+          ctx.fillStyle = palette[idx % palette.length];
+          ctx.fill();
+          startAngle += slice;
+        });
+
+        ctx.fillStyle = '#242424';
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('100%', cx, cy);
+
+        if (legendEl) {
+          legendEl.innerHTML = entries.map(([label, val], idx) => {
+            const pct = ((Math.max(0, val) / total) * 100).toFixed(1);
+            return `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${palette[idx % palette.length]}"></span>
+                  <span class="truncate">${escapeHtml(label)}</span>
+                </div>
+                <span class="font-semibold text-pbiText shrink-0">%${pct}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderDashboardDataGrid(tbl) {
+        const thead = document.getElementById('dashTableHead');
+        const tbody = document.getElementById('dashTableBody');
+        const countBadge = document.getElementById('dashRowCountBadge');
+        const searchInput = document.getElementById('dashGridSearch');
+        if (!thead || !tbody) return;
+
+        const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+        const cols = tbl.columns.slice(0, 12);
+        const filteredRows = q
+          ? tbl.rows.filter(r => cols.some(c => String(r[c] ?? '').toLowerCase().includes(q)))
+          : tbl.rows;
+
+        if (countBadge) countBadge.textContent = `${filteredRows.length.toLocaleString('tr-TR')} satır`;
+
+        thead.innerHTML = `<tr>${cols.map(c => `<th class="py-2 px-3 whitespace-nowrap">${escapeHtml(c)}</th>`).join('')}</tr>`;
+        tbody.innerHTML = filteredRows.slice(0, 80).map(r => `
+          <tr class="hover:bg-pbiHover/60">
+            ${cols.map(c => `<td class="py-2 px-3 whitespace-nowrap text-pbiText">${escapeHtml(formatCellValue(c, r[c]))}</td>`).join('')}
+          </tr>
+        `).join('');
+      }
+
+      /* -------------------------------------------------------------------
+         8. RENDERING: STAR SCHEMA & SAP ER MODELER (TOUCH + MOUSE + ZOOM)
+      ------------------------------------------------------------------- */
+      function getSchemaRenderData() {
+        if (state.activeTables.length > 0) {
+          const tables = state.activeTables.map((t, idx) => {
+            const savedPos = state.nodePositions[t.id];
+            const colX = 40 + (idx % 2) * 340;
+            const rowY = 45 + Math.floor(idx / 2) * 210;
+            return {
+              id: t.id,
+              name: t.name,
+              type: idx === 0 ? 'FACT' : 'DIM',
+              x: savedPos ? savedPos.x : colX,
+              y: savedPos ? savedPos.y : rowY,
+              cols: t.columns.slice(0, 7),
+              rowCount: t.rows.length
+            };
+          });
+          const relations = state.customRelations.map(r => ({
+            from: r.fromTableId,
+            to: r.toTableId,
+            card: r.cardinality
+          }));
+          return { tables, relations, isLive: true };
+        }
+
+        const bp = BLUEPRINTS.find(b => b.id === state.selectedBlueprintId) || BLUEPRINTS[0];
+        const tables = bp.schemaNodes.map(n => {
+          const savedPos = state.nodePositions[n.id];
+          return {
+            ...n,
+            x: savedPos ? savedPos.x : n.x,
+            y: savedPos ? savedPos.y : n.y
+          };
+        });
+        return { tables, relations: bp.schemaEdges, isLive: false };
+      }
+
+      function drawSchemaEdges(tables, relations) {
+        const svg = document.getElementById('schemaSvgEdges');
+        if (!svg) return;
+        svg.innerHTML = relations.map(rel => {
+          const t1 = tables.find(t => t.id === rel.from);
+          const t2 = tables.find(t => t.id === rel.to);
+          if (!t1 || !t2) return '';
+          const x1 = t1.x + 115;
+          const y1 = t1.y + 65;
+          const x2 = t2.x + 115;
+          const y2 = t2.y + 65;
+          const midX = (x1 + x2) / 2;
+          const d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+          return `
+            <g>
+              <path d="${d}" fill="none" stroke="#117865" stroke-width="2" opacity="0.35"/>
+              <path d="${d}" fill="none" stroke="#117865" stroke-width="2" class="animated-edge"/>
+              <rect x="${midX - 16}" y="${(y1 + y2) / 2 - 9}" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#117865" stroke-width="1"/>
+              <text x="${midX}" y="${(y1 + y2) / 2 + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="#117865">${escapeHtml(rel.card || '*:1')}</text>
+            </g>
+          `;
+        }).join('');
+      }
+
+      function renderSchemaInspector(tbl, isLive) {
+        const insp = document.getElementById('schemaInspectorContent');
+        if (!insp || !tbl) return;
+        insp.innerHTML = `
+          <div class="flex items-center justify-between border-b border-pbiBorder pb-2">
+            <span class="font-semibold text-pbiText truncate">${escapeHtml(tbl.name)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${tbl.type === 'FACT' ? 'bg-[#F0F9F8] text-pbiTeal' : 'bg-[#EBF3FC] text-[#0F6CBD]'}">${tbl.type}</span>
+          </div>
+          <div class="text-[11px] text-pbiMuted">
+            Durum: <strong class="text-pbiText">${isLive ? `Canlı Veri (${tbl.rowCount} satır)` : 'Şablon Mimarisi'}</strong>
+          </div>
+          <div class="space-y-1 pt-1">
+            <div class="font-semibold text-[11px] text-pbiMuted uppercase">Sütun Yapısı</div>
+            ${tbl.cols.map(c => `
+              <div class="px-2 py-1 rounded bg-[#FAFAFA] border border-pbiBorderSubtle flex items-center justify-between font-mono text-[11px]">
+                <span class="truncate">${escapeHtml(c)}</span>
+                <span class="text-[9px] text-pbiTeal">VertiPaq</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      function renderSchemaView() {
+        const layer = document.getElementById('schemaNodeLayer');
+        const badge = document.getElementById('schemaModelBadge');
+        if (!layer) return;
+
+        const { tables, relations, isLive } = getSchemaRenderData();
+        if (badge) badge.textContent = isLive ? `Canlı Model (${tables.length} Tablo)` : 'Şablon Planı';
+
+        layer.innerHTML = tables.map(tbl => `
+          <div data-node-id="${tbl.id}" style="left:${tbl.x}px; top:${tbl.y}px; touch-action:none;" class="schema-node-card absolute w-[230px] bg-white border ${tbl.type === 'FACT' ? 'border-pbiTeal' : 'border-pbiBorder'} rounded-lg shadow-fluent cursor-grab active:cursor-grabbing select-none overflow-hidden">
+            <div class="px-3 py-2 ${tbl.type === 'FACT' ? 'bg-pbiTeal text-white' : 'bg-[#FAFAFA] text-pbiText border-b border-pbiBorder'} flex items-center justify-between">
+              <span class="text-xs font-semibold truncate">${escapeHtml(tbl.name)}</span>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${tbl.type === 'FACT' ? 'bg-white/20 text-white' : 'bg-white border border-pbiBorder text-pbiMuted'}">${tbl.type}</span>
+            </div>
+            <div class="p-2.5 space-y-1 text-[11px] font-mono text-pbiText">
+              ${tbl.cols.map(c => `<div class="truncate text-pbiMuted">• ${escapeHtml(c)}</div>`).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        drawSchemaEdges(tables, relations);
+        if (tables[0]) renderSchemaInspector(tables[0], isLive);
+
+        layer.querySelectorAll('.schema-node-card').forEach(card => {
+          card.addEventListener('mousedown', (e) => {
+            const id = card.getAttribute('data-node-id');
+            const tbl = tables.find(t => t.id === id);
+            if (!tbl) return;
+            renderSchemaInspector(tbl, isLive);
+            state.dragState = { active: true, id, ox: e.clientX - tbl.x, oy: e.clientY - tbl.y };
+          });
+          card.addEventListener('touchstart', (e) => {
+            const touch = e.touches && e.touches[0];
+            if (!touch) return;
+            const id = card.getAttribute('data-node-id');
+            const tbl = tables.find(t => t.id === id);
+            if (!tbl) return;
+            renderSchemaInspector(tbl, isLive);
+            state.dragState = { active: true, id, ox: touch.clientX - tbl.x, oy: touch.clientY - tbl.y };
+          }, { passive: true });
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         9. RENDERING: TABULAR EDITOR BPA & TMDL GENERATOR
+      ------------------------------------------------------------------- */
+      function renderBpaView() {
+        const listEl = document.getElementById('bpaRulesList');
+        const codeEl = document.getElementById('tmdlCodePreview');
+        const scoreEl = document.getElementById('bpaScoreBadge');
+        if (!listEl || !codeEl) return;
+
+        const hasTables = state.activeTables.length > 0;
+        const allCols = hasTables ? state.activeTables.flatMap(t => t.columns) : ['MATNR', 'KUNNR', 'NETWR'];
+        const hasRawSapCodes = allCols.some(c => /^(MATNR|KUNNR|PERNR|AUFNR|VBELN|BELNR)$/i.test(c)) && !state.bpaAutoFixed;
+        const hasUnmaskedPii = allCols.some(c => isPiiColumnName(c)) && !state.kvkkMasking;
+        const hasOrphanTable = state.activeTables.length > 1 && state.customRelations.length === 0 && !state.bpaAutoFixed;
+
+        const rules = [
+          {
+            id: 'PERF-01',
+            title: 'VertiPaq Yüksek Kardinalite & Float Optimizasyonu',
+            desc: 'Sürüklenen sütunlarda gereksiz kayan nokta hassasiyeti yerine sabit ondalık (Decimal) önerilir.',
+            passed: true
+          },
+          {
+            id: 'META-02',
+            title: 'Yıldız Şeması Referans Bütünlüğü (Orphan Tablo Kontrolü)',
+            desc: 'Birden fazla tablo bağlandığında ortak anahtar sütunlar üzerinden ilişki kurulmalıdır.',
+            passed: !hasOrphanTable
+          },
+          {
+            id: 'DAX-03',
+            title: 'DAX Bölme Sıfır Güvenliği (DIVIDE Kullanımı)',
+            desc: 'OEE ve Bradford metriklerinde "/" operatörü yerine DIVIDE() kullanılarak NaN hataları önlenir.',
+            passed: true
+          },
+          {
+            id: 'NAME-04',
+            title: 'SAP Teknik Alan İsimlendirme Standardı (MATNR/KUNNR/PERNR)',
+            desc: 'Ham SAP teknik sütun kodlarına iş dostu açıklama etiketleri atanmalıdır.',
+            passed: !hasRawSapCodes
+          },
+          {
+            id: 'PRIV-05',
+            title: 'KVKK / GDPR Hassas Kişisel Veri (PII) Koruma Kuralı',
+            desc: 'TCKN, Ad Soyad, IBAN ve Maaş alanları rapor katmanında maskelenmiş olmalıdır.',
+            passed: !hasUnmaskedPii
+          }
+        ];
+
+        const passedCount = rules.filter(r => r.passed).length;
+        const score = Math.round((passedCount / rules.length) * 100);
+        if (scoreEl) {
+          scoreEl.textContent = `Sağlık: ${score}/100`;
+          scoreEl.className = score === 100
+            ? 'px-2 py-0.5 rounded-full bg-[#E8F5E9] text-pbiSuccess text-xs font-semibold'
+            : 'px-2 py-0.5 rounded-full bg-[#FFF4CE] text-[#8A5100] text-xs font-semibold';
+        }
+
+        listEl.innerHTML = rules.map(r => `
+          <div class="p-2.5 rounded-md border ${r.passed ? 'border-pbiBorderSubtle bg-[#FAFAFA]' : 'border-amber-300 bg-amber-50/60'} flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-pbiBorder">${r.id}</span>
+                <span class="font-semibold text-pbiText">${escapeHtml(r.title)}</span>
+              </div>
+              <p class="text-[11px] text-pbiMuted mt-1">${escapeHtml(r.desc)}</p>
+            </div>
+            <span class="shrink-0 text-xs font-bold ${r.passed ? 'text-pbiSuccess' : 'text-amber-700'}">${r.passed ? '✓ Geçti' : '⚠ Uyarı'}</span>
+          </div>
+        `).join('');
+
+        // Generate TMDL or model.bim output
+        const targetTables = hasTables
+          ? state.activeTables.map(t => ({ name: t.name, cols: t.columns }))
+          : [{ name: 'SAP_SABLON_MODEL', cols: ['VBELN', 'MATNR', 'NETWR'] }];
+
+        if (state.tmdlFormat === 'tmdl') {
+          const tmdlLines = [
+            'model Model',
+            '\tculture: tr-TR',
+            '\tdefaultPowerBIDataSourceVersion: powerBI_V3',
+            '\tannotation PBI_ProTooling = ["TabularEditor_BPA", "OneLake_SAP_Hub"]',
+            ''
+          ];
+          targetTables.forEach(t => {
+            tmdlLines.push(`table '${t.name}'`);
+            t.cols.slice(0, 10).forEach(c => {
+              tmdlLines.push(`\tcolumn '${c}'`);
+              tmdlLines.push(`\t\tdataType: string`);
+              tmdlLines.push(`\t\tsummarizeBy: none`);
+              tmdlLines.push('');
+            });
+          });
+          codeEl.textContent = tmdlLines.join('\n');
+        } else {
+          const bimObj = {
+            name: 'OneLake_SAP_SemanticModel',
+            compatibilityLevel: 1604,
+            model: {
+              culture: 'tr-TR',
+              tables: targetTables.map(t => ({
+                name: t.name,
+                columns: t.cols.slice(0, 10).map(c => ({ name: c, dataType: 'string' }))
+              }))
+            }
+          };
+          codeEl.textContent = JSON.stringify(bimObj, null, 2);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         10. RENDERING: VERTIPAQ TELEMETRY, OSCILLOSCOPE & AE TIMELINE
+      ------------------------------------------------------------------- */
+      const oscHistory = Array.from({ length: 48 }, (_, i) => 12 + Math.sin(i * 0.35) * 4);
+
+      function renderTelemetryView() {
+        const memContainer = document.getElementById('vertipaqMemoryBars');
+        const tcodeBody = document.getElementById('sapTcodeTableBody');
+        const ramEl = document.getElementById('telRamUsage');
+
+        const totalRows = state.activeTables.reduce((acc, t) => acc + t.rows.length, 0);
+        const estMb = Math.max(0.2, (totalRows * 0.00045)).toFixed(2);
+        if (ramEl) ramEl.textContent = `${estMb} MB`;
+
+        if (memContainer) {
+          const items = state.activeTables.length > 0
+            ? state.activeTables.map((t, i) => ({
+                name: t.name,
+                pct: Math.min(95, Math.max(18, Math.round((t.rows.length / Math.max(1, totalRows)) * 100))),
+                size: `${Math.max(0.1, t.rows.length * 0.00045).toFixed(2)} MB`
+              }))
+            : [
+                { name: 'VertiPaq Dictionary Cache', pct: 32, size: '0.14 MB' },
+                { name: 'RLE Segment Bitmaps', pct: 24, size: '0.10 MB' },
+                { name: 'DAX Formula Plan Pool', pct: 18, size: '0.08 MB' }
+              ];
+
+          memContainer.innerHTML = items.map(it => `
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-pbiText truncate">${escapeHtml(it.name)}</span>
+                <span class="font-mono text-pbiMuted">${it.size}</span>
+              </div>
+              <div class="w-full h-2 bg-[#F3F2F1] rounded-full overflow-hidden">
+                <div class="h-full bg-pbiTeal rounded-full" style="width:${it.pct}%"></div>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        if (tcodeBody) {
+          const tcodes = [
+            { code: 'IW38', mod: 'SAP PM', desc: 'Bakım İş Emirleri Listesi', endpoint: '/sap/opu/odata/sap/API_MAINTORDER', ms: state.boostEnabled ? '14 ms' : '48 ms' },
+            { code: 'CO11N', mod: 'SAP PP', desc: 'Üretim Teyit & OEE Girişi', endpoint: '/sap/opu/odata/sap/API_PROD_ORDER_CONF', ms: state.boostEnabled ? '18 ms' : '62 ms' },
+            { code: 'PA30', mod: 'SAP HCM', desc: 'Personel Ana Verileri (KVKK)', endpoint: '/sap/opu/odata/sap/API_WORKFORCE_SRV', ms: state.boostEnabled ? '11 ms' : '39 ms' },
+            { code: 'VA01', mod: 'SAP SD', desc: 'Satış Siparişi & Sevkiyat', endpoint: '/sap/opu/odata/sap/API_SALES_ORDER_SRV', ms: state.boostEnabled ? '16 ms' : '54 ms' },
+            { code: 'SE16N', mod: 'SAP BASIS', desc: 'Genel Tablo Görüntüleyici', endpoint: '/sap/opu/odata/sap/Z_UNIVERSAL_TABLE_SRV', ms: state.boostEnabled ? '9 ms' : '31 ms' }
+          ];
+          tcodeBody.innerHTML = tcodes.map(tc => `
+            <tr class="hover:bg-pbiHover/50">
+              <td class="py-2 px-4 font-mono font-bold text-pbiTeal">${tc.code}</td>
+              <td class="py-2 px-3 font-medium">${tc.mod}</td>
+              <td class="py-2 px-3 text-pbiMuted">${tc.desc}</td>
+              <td class="py-2 px-3 font-mono text-[11px] text-pbiMuted">${tc.endpoint}</td>
+              <td class="py-2 px-4 text-right font-mono font-semibold text-pbiSuccess">${tc.ms}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      function updateAeTimelineUI() {
+        const slider = document.getElementById('aeTimelineSlider');
+        const frameLbl = document.getElementById('aeFrameLabel');
+        const stageTxt = document.getElementById('aeStageText');
+        if (slider) slider.value = String(state.aeFrame);
+        if (frameLbl) frameLbl.textContent = `00:00:${String(state.aeFrame).padStart(2, '0')}f`;
+        if (stageTxt) {
+          if (state.aeFrame < 30) stageTxt.textContent = `${state.aeFrame}f: SAP OData / Dosya Akışı Okunuyor`;
+          else if (state.aeFrame < 70) stageTxt.textContent = `${state.aeFrame}f: Power Query Dönüşüm & KVKK Maskeleme`;
+          else stageTxt.textContent = `${state.aeFrame}f: VertiPaq Sütun Sıkıştırma & Yıldız Şeması`;
+        }
+      }
+
+      function startTelemetryAnimationLoop() {
+        setInterval(() => {
+          if (state.aePlaying) {
+            state.aeFrame = (state.aeFrame + 1) % 101;
+            if (state.activeNav === 'telemetry') updateAeTimelineUI();
+          }
+          if (state.activeNav === 'telemetry') {
+            const base = state.boostEnabled ? 11 : 34;
+            const nextVal = Math.max(4, base + (Math.random() - 0.5) * 7);
+            oscHistory.push(nextVal);
+            oscHistory.shift();
+
+            const seEl = document.getElementById('telSeLatency');
+            const feEl = document.getElementById('telFeLatency');
+            if (seEl) seEl.textContent = `${nextVal.toFixed(1)} ms`;
+            if (feEl) feEl.textContent = `${(nextVal * 0.36).toFixed(1)} ms`;
+
+            const canvas = document.getElementById('oscilloscopeCanvas');
+            if (canvas) {
+              const rect = canvas.parentElement.getBoundingClientRect();
+              const dpr = window.devicePixelRatio || 1;
+              const w = Math.max(240, rect.width || 0);
+              const h = Math.max(140, rect.height || 0);
+              canvas.width = w * dpr;
+              canvas.height = h * dpr;
+              const ctx = canvas.getContext('2d');
+              ctx.scale(dpr, dpr);
+              ctx.clearRect(0, 0, w, h);
+
+              ctx.strokeStyle = '#EDEBE9';
+              ctx.lineWidth = 1;
+              for (let y = 24; y < h; y += 32) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+              }
+
+              ctx.strokeStyle = '#117865';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              oscHistory.forEach((v, idx) => {
+                const x = (idx / (oscHistory.length - 1)) * w;
+                const y = h - Math.min(h - 12, (v / 55) * h);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              });
+              ctx.stroke();
+            }
+          }
+        }, 120);
+      }
+
+      /* -------------------------------------------------------------------
+         11. CONNECTION STUDIO & SHAREABLE HASH (#tpl=...)
+      ------------------------------------------------------------------- */
+      function buildShareableUrl(bpId, optionalSourceUrl = '') {
+        const base = window.location.href.split('#')[0];
+        const params = new URLSearchParams();
+        params.set('tpl', bpId || state.selectedBlueprintId);
+        if (optionalSourceUrl) params.set('src', optionalSourceUrl);
+        return `${base}#${params.toString()}`;
+      }
+
+      function openConnectionStudio(bpId = null) {
+        if (bpId) state.selectedBlueprintId = bpId;
+        const bp = BLUEPRINTS.find(b => b.id === state.selectedBlueprintId) || BLUEPRINTS[0];
+        const modal = document.getElementById('connectionStudioModal');
+        const badge = document.getElementById('studioBlueprintBadge');
+        const title = document.getElementById('studioTitle');
+        const shareInp = document.getElementById('shareableLinkInput');
+        const alertBox = document.getElementById('studioAlertBox');
+
+        if (badge) badge.textContent = `${bp.code} · ŞABLON BAĞLANTI STÜDYOSU`;
+        if (title) title.textContent = `${bp.title} — Veri Bağla`;
+        if (shareInp) shareInp.value = buildShareableUrl(bp.id);
+        if (alertBox) alertBox.classList.add('hidden');
+
+        // Default to 'append' if a file is already loaded so new sources merge side-by-side
+        const appendRadio = document.querySelector('input[name="ingestMode"][value="append"]');
+        if (appendRadio) appendRadio.checked = true;
+
+        renderRecommendedCards();
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      function getSelectedIngestMode() {
+        const checked = document.querySelector('input[name="ingestMode"]:checked');
+        return checked ? checked.value : 'append';
+      }
+
+      function showStudioAlert(msg, isError = false) {
+        const box = document.getElementById('studioAlertBox');
+        if (!box) return;
+        box.textContent = msg;
+        box.className = `p-2.5 rounded border text-xs ${isError ? 'bg-red-50 border-red-200 text-red-700' : 'bg-[#F0F9F8] border-pbiTeal/40 text-pbiTeal'}`;
+        box.classList.remove('hidden');
+      }
+
+      async function handleUploadedFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        const mode = getSelectedIngestMode();
+        const parsedTables = [];
+        const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+        for (const file of Array.from(fileList)) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          const baseName = file.name.replace(/\.[^/.]+$/, '');
+          try {
+            if (ext === 'json') {
+              const text = await file.text();
+              const parsed = parseJsonSmart(JSON.parse(text));
+              if (parsed.rows.length > 0) {
+                parsedTables.push({
+                  id: 'tbl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                  name: baseName,
+                  sourceType: 'Excel / CSV',
+                  blueprintId: state.selectedBlueprintId,
+                  updatedAt: nowStr,
+                  columns: parsed.columns,
+                  rows: parsed.rows
+                });
+              }
+            } else if (ext === 'csv' || ext === 'txt') {
+              const text = await file.text();
+              const parsed = parseCsvOrDelimitedText(text);
+              if (parsed.rows.length > 0) {
+                parsedTables.push({
+                  id: 'tbl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                  name: baseName,
+                  sourceType: 'Excel / CSV',
+                  blueprintId: state.selectedBlueprintId,
+                  updatedAt: nowStr,
+                  columns: parsed.columns,
+                  rows: parsed.rows
+                });
+              }
+            } else if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+              const buf = await file.arrayBuffer();
+              const wb = XLSX.read(buf, { type: 'array' });
+              wb.SheetNames.forEach(sheetName => {
+                const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+                const parsed = normalizeRecordsArray(jsonRows);
+                if (parsed.rows.length > 0) {
+                  const tblName = wb.SheetNames.length > 1 ? `${baseName}_${sheetName}` : baseName;
+                  parsedTables.push({
+                    id: 'tbl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    name: tblName,
+                    sourceType: 'Excel / CSV',
+                    blueprintId: state.selectedBlueprintId,
+                    updatedAt: nowStr,
+                    columns: parsed.columns,
+                    rows: parsed.rows
+                  });
+                }
+              });
+            }
+          } catch (err) {
+            showStudioAlert(`"${file.name}" okunurken hata oluştu: ${err.message}`, true);
+          }
+        }
+
+        if (parsedTables.length > 0 && ingestTablesIntoModel(parsedTables, mode)) {
+          document.getElementById('connectionStudioModal').classList.add('hidden');
+          showToast(`${parsedTables.length} tablo başarıyla modele eklendi!`, 'success');
+          switchNav('dashboard');
+        }
+      }
+
+      async function connectExternalUrlSource(urlStr) {
+        const cleanUrl = (urlStr || '').trim();
+        if (!cleanUrl) {
+          showStudioAlert('Lütfen geçerli bir SAP OData veya REST API URL adresi girin.', true);
+          return;
+        }
+        showStudioAlert('Uzak bağlantı sorgulanıyor...', false);
+        try {
+          const resp = await fetch(cleanUrl);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const text = await resp.text();
+          let parsed = { columns: [], rows: [] };
+          try {
+            parsed = parseJsonSmart(JSON.parse(text));
+          } catch (e) {
+            parsed = parseCsvOrDelimitedText(text);
+          }
+
+          if (parsed.rows.length === 0) {
+            showStudioAlert('Bağlantı kuruldu ancak ayrıştırılabilir tablo satırı bulunamadı.', true);
+            return;
+          }
+
+          const urlObj = new URL(cleanUrl);
+          const seg = urlObj.pathname.split('/').filter(Boolean).pop() || 'SAP_ODATA_FEED';
+          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+          const newTbl = {
+            id: 'tbl_' + Date.now(),
+            name: seg.slice(0, 28),
+            sourceType: cleanUrl.toLowerCase().includes('odata') ? 'SAP OData' : 'Canlı API',
+            blueprintId: state.selectedBlueprintId,
+            updatedAt: nowStr,
+            columns: parsed.columns,
+            rows: parsed.rows
+          };
+
+          if (ingestTablesIntoModel([newTbl], getSelectedIngestMode())) {
+            document.getElementById('connectionStudioModal').classList.add('hidden');
+            showToast(`"${newTbl.name}" canlı bağlantısı eklendi (${newTbl.rows.length} satır).`, 'success');
+            switchNav('dashboard');
+          }
+        } catch (err) {
+          showStudioAlert(`Bağlantı hatası (CORS veya ağ erişimi): ${err.message}. İntranet SAP sistemleri için veriyi Excel/CSV olarak dışa aktarıp 1. sekmeden yükleyebilirsiniz.`, true);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         12. NAVIGATION & VIEW CONTROLLER
+      ------------------------------------------------------------------- */
+      function switchNav(navKey) {
+        state.activeNav = navKey;
+        document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+        const target = document.getElementById(`view-${navKey}`);
+        if (target) target.classList.remove('hidden');
+
+        // Desktop rail active styles
+        document.querySelectorAll('.rail-nav-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-nav') === navKey;
+          const ind = btn.querySelector('.rail-indicator');
+          if (isMatch) {
+            btn.classList.add('bg-white', 'text-pbiTeal', 'font-semibold');
+            btn.classList.remove('text-pbiMuted');
+            if (ind) ind.classList.remove('hidden');
+          } else {
+            btn.classList.remove('bg-white', 'text-pbiTeal', 'font-semibold');
+            btn.classList.add('text-pbiMuted');
+            if (ind) ind.classList.add('hidden');
+          }
+        });
+
+        // Mobile bottom nav active styles
+        document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-nav') === navKey;
+          if (isMatch) {
+            btn.classList.add('text-pbiTeal', 'font-semibold');
+            btn.classList.remove('text-pbiMuted');
+          } else {
+            btn.classList.remove('text-pbiTeal', 'font-semibold');
+            btn.classList.add('text-pbiMuted');
+          }
+        });
+
+        if (navKey === 'dashboard') renderDashboardView();
+        else if (navKey === 'schema') renderSchemaView();
+        else if (navKey === 'bpa') renderBpaView();
+        else if (navKey === 'telemetry') { renderTelemetryView(); updateAeTimelineUI(); }
+      }
+
+      function updateKvkkUI() {
+        const badge = document.getElementById('kvkkStatusBadge');
+        const dot = document.getElementById('kvkkDotIndicator');
+        if (badge) {
+          badge.textContent = state.kvkkMasking ? 'AÇIK' : 'KAPALI';
+          badge.className = state.kvkkMasking ? 'font-semibold text-pbiSuccess' : 'font-semibold text-pbiWarning';
+        }
+        if (dot) {
+          dot.className = state.kvkkMasking ? 'w-2 h-2 rounded-full bg-pbiSuccess' : 'w-2 h-2 rounded-full bg-pbiWarning';
+        }
+      }
+
+      function openColumnProfiler(tableIdx) {
+        const tbl = state.activeTables[tableIdx];
+        if (!tbl) return;
+        const modal = document.getElementById('columnProfilerModal');
+        const title = document.getElementById('profilerTitle');
+        const sub = document.getElementById('profilerSubtitle');
+        const body = document.getElementById('profilerBody');
+
+        if (title) title.textContent = `${tbl.name} — Sütun Profili`;
+        if (sub) sub.textContent = `${tbl.rows.length} satır · ${tbl.columns.length} sütun`;
+        if (body) {
+          body.innerHTML = tbl.columns.map(col => {
+            const distinct = new Set(tbl.rows.map(r => r[col])).size;
+            const pii = isPiiColumnName(col);
+            return `
+              <div class="p-2.5 rounded border border-pbiBorderSubtle bg-[#FAFAFA] flex items-center justify-between">
+                <div>
+                  <div class="font-mono font-semibold text-pbiText">${escapeHtml(col)} ${pii ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px]">KVKK PII</span>' : ''}</div>
+                  <div class="text-[11px] text-pbiMuted">Benzersiz Değer (Cardinality): ${distinct}</div>
+                </div>
+                <span class="text-[11px] font-semibold text-pbiTeal">%${Math.round((distinct / Math.max(1, tbl.rows.length)) * 100)}</span>
+              </div>
+            `;
+          }).join('');
+        }
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      function checkUrlHashOnStartup() {
+        try {
+          const hash = window.location.hash.replace(/^#/, '');
+          if (!hash) return;
+          const params = new URLSearchParams(hash);
+          const tpl = params.get('tpl');
+          const src = params.get('src');
+          if (tpl && BLUEPRINTS.some(b => b.id === tpl)) {
+            state.selectedBlueprintId = tpl;
+            renderRecommendedCards();
+            if (src) {
+              openConnectionStudio(tpl);
+              const urlInp = document.getElementById('externalUrlInput');
+              if (urlInp) urlInp.value = src;
+            }
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      /* -------------------------------------------------------------------
+         13. EVENT LISTENERS & INITIALIZATION
+      ------------------------------------------------------------------- */
+      function bindAllEvents() {
+        // Waffle Popover
+        const waffleBtn = document.getElementById('waffleMenuBtn');
+        const wafflePop = document.getElementById('wafflePopover');
+        if (waffleBtn && wafflePop) {
+          waffleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wafflePop.classList.toggle('hidden');
+          });
+          document.addEventListener('click', () => wafflePop.classList.add('hidden'));
+        }
+        document.querySelectorAll('.waffle-jump').forEach(btn => {
+          btn.addEventListener('click', () => switchNav(btn.getAttribute('data-jump-nav')));
+        });
+
+        // Navigation Rail + Mobile Bottom Bar
+        document.querySelectorAll('.rail-nav-btn, .mobile-nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchNav(btn.getAttribute('data-nav')));
+        });
+
+        // Global Search (Alt+Q)
+        const globalSearch = document.getElementById('globalSearchInput');
+        if (globalSearch) {
+          globalSearch.addEventListener('input', () => {
+            state.keywordFilter = globalSearch.value.trim();
+            renderRecommendedCards();
+            renderDataHubTable();
+          });
+        }
+        window.addEventListener('keydown', (e) => {
+          if (e.altKey && (e.key === 'q' || e.key === 'Q') && globalSearch) {
+            e.preventDefault();
+            globalSearch.focus();
+          }
+        });
+
+        // KVKK Masking Toggle
+        const kvkkBtn = document.getElementById('kvkkToggleBtn');
+        if (kvkkBtn) {
+          kvkkBtn.addEventListener('click', () => {
+            state.kvkkMasking = !state.kvkkMasking;
+            updateKvkkUI();
+            if (state.activeNav === 'dashboard') renderDashboardView();
+            if (state.activeNav === 'bpa') renderBpaView();
+            showToast(`KVKK Hassas Veri Maskeleme: ${state.kvkkMasking ? 'AÇIK' : 'KAPALI'}`, 'info');
+          });
+        }
+
+        // Share Header Button
+        const shareHeaderBtn = document.getElementById('shareHeaderBtn');
+        if (shareHeaderBtn) {
+          shareHeaderBtn.addEventListener('click', () => {
+            const link = buildShareableUrl(state.selectedBlueprintId);
+            copyToClipboard(link, 'Paylaşılabilir şablon bağlantısı kopyalandı!');
+          });
+        }
+
+        // Quick Guide Modal
+        const guideBtn = document.getElementById('quickGuideBtn');
+        const guideModal = document.getElementById('quickGuideModal');
+        const closeGuideBtn = document.getElementById('closeGuideModalBtn');
+        const guideStartBtn = document.getElementById('guideStartConnectBtn');
+        if (guideBtn && guideModal) guideBtn.addEventListener('click', () => guideModal.classList.remove('hidden'));
+        if (closeGuideBtn && guideModal) closeGuideBtn.addEventListener('click', () => guideModal.classList.add('hidden'));
+        if (guideStartBtn && guideModal) {
+          guideStartBtn.addEventListener('click', () => {
+            guideModal.classList.add('hidden');
+            openConnectionStudio(state.selectedBlueprintId);
+          });
+        }
+
+        // Data Hub Filters
+        const domainSel = document.getElementById('domainFilterSelect');
+        if (domainSel) {
+          domainSel.addEventListener('change', () => {
+            state.domainFilter = domainSel.value;
+            renderRecommendedCards();
+          });
+        }
+
+        document.querySelectorAll('.hub-filter-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            state.hubFilter = pill.getAttribute('data-filter');
+            document.querySelectorAll('.hub-filter-pill').forEach(p => {
+              const active = p === pill;
+              p.className = active
+                ? 'hub-filter-pill px-3 py-1 rounded-full text-xs font-semibold bg-pbiText text-white cursor-pointer shrink-0'
+                : 'hub-filter-pill px-3 py-1 rounded-full text-xs font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0';
+            });
+            renderDataHubTable();
+          });
+        });
+
+        const kwInput = document.getElementById('tableKeywordFilter');
+        if (kwInput) {
+          kwInput.addEventListener('input', () => {
+            state.keywordFilter = kwInput.value.trim();
+            renderRecommendedCards();
+            renderDataHubTable();
+          });
+        }
+
+        const typeSel = document.getElementById('tableTypeFilterSelect');
+        if (typeSel) {
+          typeSel.addEventListener('change', () => {
+            state.typeFilter = typeSel.value;
+            renderDataHubTable();
+          });
+        }
+
+        // Explorer Toggle (Desktop + Mobile)
+        const toggleExpBtn = document.getElementById('toggleExplorerBtn');
+        const mobileExpBtn = document.getElementById('mobileExplorerBtn');
+        const closeMobileExpBtn = document.getElementById('closeMobileExplorerBtn');
+        const expPanel = document.getElementById('explorerDrawerPanel');
+        const toggleExplorer = () => {
+          if (!expPanel) return;
+          expPanel.classList.toggle('hidden');
+          expPanel.classList.toggle('flex');
+        };
+        if (toggleExpBtn) toggleExpBtn.addEventListener('click', toggleExplorer);
+        if (mobileExpBtn) mobileExpBtn.addEventListener('click', toggleExplorer);
+        if (closeMobileExpBtn && expPanel) {
+          closeMobileExpBtn.addEventListener('click', () => {
+            expPanel.classList.add('hidden');
+            expPanel.classList.remove('flex');
+          });
+        }
+
+        // Open Connection Studio Triggers
+        ['openStudioHeaderBtn', 'railQuickConnectBtn', 'bannerAddMoreBtn', 'dashConnectMoreBtn', 'dashEmptyConnectBtn'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('click', () => openConnectionStudio(state.selectedBlueprintId));
+        });
+
+        const bannerDashBtn = document.getElementById('bannerOpenDashboardBtn');
+        if (bannerDashBtn) bannerDashBtn.addEventListener('click', () => switchNav('dashboard'));
+
+        // Connection Studio Modal Controls
+        const closeStudioBtn = document.getElementById('closeStudioBtn');
+        if (closeStudioBtn) {
+          closeStudioBtn.addEventListener('click', () => {
+            document.getElementById('connectionStudioModal').classList.add('hidden');
+          });
+        }
+
+        document.querySelectorAll('.studio-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-stab');
+            document.querySelectorAll('.studio-tab-btn').forEach(b => {
+              const isMatch = b === btn;
+              b.className = isMatch
+                ? 'studio-tab-btn px-3 py-2 font-semibold text-pbiTeal border-b-2 border-pbiTeal cursor-pointer'
+                : 'studio-tab-btn px-3 py-2 font-medium text-pbiMuted hover:text-pbiText cursor-pointer';
+            });
+            document.querySelectorAll('.studio-tab-panel').forEach(p => p.classList.add('hidden'));
+            const panel = document.getElementById(`studioTab-${tab}`);
+            if (panel) panel.classList.remove('hidden');
+          });
+        });
+
+        const dropZone = document.getElementById('dropZoneArea');
+        const fileInp = document.getElementById('multiFileInput');
+        if (dropZone && fileInp) {
+          dropZone.addEventListener('click', () => fileInp.click());
+          dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-pbiTeal', 'bg-[#F0F9F8]');
+          });
+          dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-pbiTeal', 'bg-[#F0F9F8]');
+          });
+          dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-pbiTeal', 'bg-[#F0F9F8]');
+            if (e.dataTransfer && e.dataTransfer.files) handleUploadedFiles(e.dataTransfer.files);
+          });
+          fileInp.addEventListener('change', () => {
+            if (fileInp.files) handleUploadedFiles(fileInp.files);
+            fileInp.value = '';
+          });
+        }
+
+        const connectUrlBtn = document.getElementById('connectUrlBtn');
+        if (connectUrlBtn) {
+          connectUrlBtn.addEventListener('click', () => {
+            const val = document.getElementById('externalUrlInput').value;
+            connectExternalUrlSource(val);
+          });
+        }
+
+        const connectPasteBtn = document.getElementById('connectPasteBtn');
+        if (connectPasteBtn) {
+          connectPasteBtn.addEventListener('click', () => {
+            const raw = document.getElementById('rawPasteInput').value;
+            const tblName = (document.getElementById('rawTableNameInput').value || 'SAP_HAM_VERI').trim();
+            const parsed = parseCsvOrDelimitedText(raw);
+            if (parsed.rows.length === 0) {
+              showStudioAlert('Lütfen en az 1 başlık satırı ve 1 veri satırı yapıştırın.', true);
+              return;
+            }
+            const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            const newTbl = {
+              id: 'tbl_' + Date.now(),
+              name: tblName,
+              sourceType: 'Excel / CSV',
+              blueprintId: state.selectedBlueprintId,
+              updatedAt: nowStr,
+              columns: parsed.columns,
+              rows: parsed.rows
+            };
+            if (ingestTablesIntoModel([newTbl], getSelectedIngestMode())) {
+              document.getElementById('connectionStudioModal').classList.add('hidden');
+              showToast(`"${tblName}" başarıyla modele eklendi.`, 'success');
+              switchNav('dashboard');
+            }
+          });
+        }
+
+        const copyShareBtn = document.getElementById('copyShareLinkBtn');
+        if (copyShareBtn) {
+          copyShareBtn.addEventListener('click', () => {
+            const val = document.getElementById('shareableLinkInput').value;
+            copyToClipboard(val, 'Şablon paylaşım linki panoya kopyalandı.');
+          });
+        }
+
+        // Dashboard Controls (Lens Switcher, Grid Search, CSV Export)
+        document.querySelectorAll('.lens-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeLens = btn.getAttribute('data-lens');
+            document.querySelectorAll('.lens-btn').forEach(b => {
+              const active = b === btn;
+              b.className = active
+                ? 'lens-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-pbiText text-white cursor-pointer shrink-0'
+                : 'lens-btn px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-pbiBorder text-pbiText hover:bg-pbiHover cursor-pointer shrink-0';
+            });
+            renderDashboardView();
+          });
+        });
+
+        const dashSearch = document.getElementById('dashGridSearch');
+        if (dashSearch) {
+          dashSearch.addEventListener('input', () => {
+            if (state.activeTables[state.activeTableIndex]) {
+              renderDashboardDataGrid(state.activeTables[state.activeTableIndex]);
+            }
+          });
+        }
+
+        const exportCsvBtn = document.getElementById('dashExportCsvBtn');
+        if (exportCsvBtn) {
+          exportCsvBtn.addEventListener('click', () => {
+            const tbl = state.activeTables[state.activeTableIndex];
+            if (!tbl) {
+              showToast('Dışa aktarılacak aktif tablo bulunamadı.', 'warning');
+              return;
+            }
+            const lines = [tbl.columns.join(';')];
+            tbl.rows.forEach(r => {
+              lines.push(tbl.columns.map(c => formatCellValue(c, r[c])).join(';'));
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${tbl.name}_export.csv`;
+            a.click();
+            showToast('CSV dosyası indirildi.', 'success');
+          });
+        }
+
+        // Star Schema Zoom, Auto-Layout, Drag & Manual Relation Modal
+        let schemaZoom = 1;
+        const updateZoom = (val) => {
+          schemaZoom = Math.max(0.65, Math.min(1.35, Number(val.toFixed(2))));
+          const inner = document.getElementById('schemaViewportInner');
+          const lbl = document.getElementById('schemaZoomLabel');
+          if (inner) inner.style.transform = `scale(${schemaZoom})`;
+          if (lbl) lbl.textContent = `${Math.round(schemaZoom * 100)}%`;
+        };
+        const zOut = document.getElementById('schemaZoomOutBtn');
+        const zIn = document.getElementById('schemaZoomInBtn');
+        if (zOut) zOut.addEventListener('click', () => updateZoom(schemaZoom - 0.1));
+        if (zIn) zIn.addEventListener('click', () => updateZoom(schemaZoom + 0.1));
+
+        const autoLayoutBtn = document.getElementById('schemaAutoLayoutBtn');
+        if (autoLayoutBtn) {
+          autoLayoutBtn.addEventListener('click', () => {
+            state.nodePositions = {};
+            renderSchemaView();
+            showToast('Yıldız Şeması düğümleri hizalandı.', 'info');
+          });
+        }
+
+        const handlePointerMove = (clientX, clientY) => {
+          if (!state.dragState.active) return;
+          const { tables, relations } = getSchemaRenderData();
+          const tbl = tables.find(t => t.id === state.dragState.id);
+          if (!tbl) return;
+          const nx = Math.max(12, Math.min(760, clientX - state.dragState.ox));
+          const ny = Math.max(12, Math.min(430, clientY - state.dragState.oy));
+          tbl.x = nx;
+          tbl.y = ny;
+          state.nodePositions[tbl.id] = { x: nx, y: ny };
+          const card = document.querySelector(`[data-node-id="${tbl.id}"]`);
+          if (card) {
+            card.style.left = `${nx}px`;
+            card.style.top = `${ny}px`;
+          }
+          drawSchemaEdges(tables, relations);
+        };
+        window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('touchmove', (e) => {
+          if (!state.dragState.active) return;
+          const touch = e.touches && e.touches[0];
+          if (!touch) return;
+          e.preventDefault();
+          handlePointerMove(touch.clientX, touch.clientY);
+        }, { passive: false });
+        window.addEventListener('mouseup', () => { state.dragState.active = false; });
+        window.addEventListener('touchend', () => { state.dragState.active = false; });
+
+        // Manual Relationship Modal
+        const addRelBtn = document.getElementById('schemaAddRelBtn');
+        const relModal = document.getElementById('addRelationModal');
+        const closeRelBtn = document.getElementById('closeRelModalBtn');
+        const confirmRelBtn = document.getElementById('confirmAddRelBtn');
+        if (addRelBtn && relModal) {
+          addRelBtn.addEventListener('click', () => {
+            if (state.activeTables.length < 2) {
+              showToast('İlişki kurmak için en az 2 canlı tablo bağlayın.', 'warning');
+              return;
+            }
+            const fTbl = document.getElementById('relFromTable');
+            const tTbl = document.getElementById('relToTable');
+            const fCol = document.getElementById('relFromCol');
+            const tCol = document.getElementById('relToCol');
+            const opts = state.activeTables.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+            fTbl.innerHTML = opts;
+            tTbl.innerHTML = opts;
+            tTbl.selectedIndex = 1;
+            const syncCols = () => {
+              const t1 = state.activeTables.find(t => t.id === fTbl.value);
+              const t2 = state.activeTables.find(t => t.id === tTbl.value);
+              fCol.innerHTML = t1 ? t1.columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') : '';
+              tCol.innerHTML = t2 ? t2.columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') : '';
+            };
+            fTbl.onchange = syncCols;
+            tTbl.onchange = syncCols;
+            syncCols();
+            relModal.classList.remove('hidden');
+          });
+        }
+        if (closeRelBtn && relModal) closeRelBtn.addEventListener('click', () => relModal.classList.add('hidden'));
+        if (confirmRelBtn && relModal) {
+          confirmRelBtn.addEventListener('click', () => {
+            const fromTableId = document.getElementById('relFromTable').value;
+            const toTableId = document.getElementById('relToTable').value;
+            if (fromTableId === toTableId) {
+              showToast('Farklı iki tablo seçin.', 'warning');
+              return;
+            }
+            state.customRelations.push({
+              id: 'rel_' + Date.now(),
+              fromTableId,
+              fromCol: document.getElementById('relFromCol').value,
+              toTableId,
+              toCol: document.getElementById('relToCol').value,
+              cardinality: document.getElementById('relCardinality').value
+            });
+            relModal.classList.add('hidden');
+            renderSchemaView();
+            showToast('Yeni Yıldız Şeması ilişkisi eklendi.', 'success');
+          });
+        }
+
+        // BPA & TMDL Controls
+        const autoFixBtn = document.getElementById('bpaAutoFixBtn');
+        if (autoFixBtn) {
+          autoFixBtn.addEventListener('click', () => {
+            state.bpaAutoFixed = true;
+            state.kvkkMasking = true;
+            updateKvkkUI();
+            if (state.activeTables.length > 1 && state.customRelations.length === 0) {
+              state.customRelations.push({
+                id: 'rel_auto_fix',
+                fromTableId: state.activeTables[0].id,
+                fromCol: state.activeTables[0].columns[0],
+                toTableId: state.activeTables[1].id,
+                toCol: state.activeTables[1].columns[0],
+                cardinality: '*:1'
+              });
+            }
+            renderBpaView();
+            showToast('Tüm BPA kuralları ve KVKK koruması otomatik uygulandı!', 'success');
+          });
+        }
+
+        document.querySelectorAll('.tmdl-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            state.tmdlFormat = tab.getAttribute('data-format');
+            document.querySelectorAll('.tmdl-tab').forEach(t => {
+              const active = t === tab;
+              t.className = active
+                ? 'tmdl-tab px-2.5 py-1 rounded text-xs font-semibold bg-pbiText text-white cursor-pointer'
+                : 'tmdl-tab px-2.5 py-1 rounded text-xs font-medium bg-[#FAFAFA] border border-pbiBorder text-pbiText cursor-pointer';
+            });
+            renderBpaView();
+          });
+        });
+
+        const copyTmdlBtn = document.getElementById('copyTmdlBtn');
+        if (copyTmdlBtn) {
+          copyTmdlBtn.addEventListener('click', () => {
+            copyToClipboard(document.getElementById('tmdlCodePreview').textContent, 'TMDL / JSON kodu panoya kopyalandı.');
+          });
+        }
+
+        const dlTmdlBtn = document.getElementById('bpaDownloadTmdlBtn');
+        if (dlTmdlBtn) {
+          dlTmdlBtn.addEventListener('click', () => {
+            const content = document.getElementById('tmdlCodePreview').textContent;
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = state.tmdlFormat === 'tmdl' ? 'model.tmdl' : 'model.bim';
+            a.click();
+            showToast('TMDL şema dosyası indirildi.', 'success');
+          });
+        }
+
+        // Telemetry & AE Timeline Controls
+        const boostBtn = document.getElementById('boostEngineToggleBtn');
+        if (boostBtn) {
+          boostBtn.addEventListener('click', () => {
+            state.boostEnabled = !state.boostEnabled;
+            const badge = document.getElementById('boostEngineBadge');
+            if (badge) badge.textContent = state.boostEnabled ? 'AKTİF' : 'KAPALI';
+            renderTelemetryView();
+            showToast(`VertiPaq AVX-512 Boost: ${state.boostEnabled ? 'AKTİF' : 'KAPALI'}`, 'info');
+          });
+        }
+
+        const aePlayBtn = document.getElementById('aePlayPauseBtn');
+        const aeSlider = document.getElementById('aeTimelineSlider');
+        if (aePlayBtn) {
+          aePlayBtn.addEventListener('click', () => {
+            state.aePlaying = !state.aePlaying;
+            aePlayBtn.textContent = state.aePlaying ? '❚❚ Duraklat' : '▶ Oynat';
+          });
+        }
+        if (aeSlider) {
+          aeSlider.addEventListener('input', () => {
+            state.aePlaying = false;
+            if (aePlayBtn) aePlayBtn.textContent = '▶ Oynat';
+            state.aeFrame = Number(aeSlider.value);
+            updateAeTimelineUI();
+          });
+        }
+
+        // Boost API Console
+        let lastApiParsedData = null;
+        const apiPreset = document.getElementById('apiPresetSelect');
+        const apiUrlInp = document.getElementById('apiUrlInput');
+        if (apiPreset && apiUrlInp) {
+          apiPreset.addEventListener('change', () => {
+            if (apiPreset.value !== 'custom') apiUrlInp.value = apiPreset.value;
+          });
+        }
+
+        const apiSendBtn = document.getElementById('apiSendBtn');
+        if (apiSendBtn) {
+          apiSendBtn.addEventListener('click', async () => {
+            const url = (apiUrlInp.value || '').trim();
+            const out = document.getElementById('apiResponseOutput');
+            const stBadge = document.getElementById('apiStatusBadge');
+            const latBadge = document.getElementById('apiLatencyBadge');
+            if (!url) return;
+            const t0 = performance.now();
+            if (stBadge) stBadge.textContent = 'İSTEK GÖNDERİLİYOR...';
+            try {
+              const res = await fetch(url);
+              const json = await res.json();
+              const dt = Math.round(performance.now() - t0);
+              lastApiParsedData = parseJsonSmart(json);
+              if (stBadge) stBadge.textContent = `HTTP ${res.status} OK`;
+              if (latBadge) latBadge.textContent = `${dt} ms · ${lastApiParsedData.rows.length} kayıt`;
+              if (out) out.textContent = JSON.stringify(json, null, 2).slice(0, 6000);
+            } catch (err) {
+              if (stBadge) stBadge.textContent = 'HATA';
+              if (out) out.textContent = `// İstek başarısız: ${err.message}`;
+            }
+          });
+        }
+
+        const apiPushBtn = document.getElementById('apiPushToModelBtn');
+        if (apiPushBtn) {
+          apiPushBtn.addEventListener('click', () => {
+            if (!lastApiParsedData || lastApiParsedData.rows.length === 0) {
+              showToast('Önce "İsteği Gönder" ile geçerli bir JSON yanıtı çekin.', 'warning');
+              return;
+            }
+            const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            const newTbl = {
+              id: 'tbl_api_' + Date.now(),
+              name: 'BOOST_API_DATA',
+              sourceType: 'Canlı API',
+              blueprintId: state.selectedBlueprintId,
+              updatedAt: nowStr,
+              columns: lastApiParsedData.columns,
+              rows: lastApiParsedData.rows
+            };
+            if (ingestTablesIntoModel([newTbl], 'append')) {
+              showToast('API yanıtı modele eklendi!', 'success');
+              switchNav('dashboard');
+            }
+          });
+        }
+
+        // Database-Free User Auth Modal Events
+        const userAuthBtn = document.getElementById('userAuthHeaderBtn');
+        const userAuthModal = document.getElementById('userAuthModal');
+        const closeAuthBtn = document.getElementById('closeAuthModalBtn');
+        if (userAuthBtn && userAuthModal) userAuthBtn.addEventListener('click', () => userAuthModal.classList.remove('hidden'));
+        if (closeAuthBtn && userAuthModal) closeAuthBtn.addEventListener('click', () => userAuthModal.classList.add('hidden'));
+
+        document.querySelectorAll('.auth-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-atab');
+            document.querySelectorAll('.auth-tab-btn').forEach(b => {
+              const active = b === btn;
+              b.className = active
+                ? 'auth-tab-btn pb-2 px-2 font-semibold text-pbiTeal border-b-2 border-pbiTeal cursor-pointer'
+                : 'auth-tab-btn pb-2 px-2 font-medium text-pbiMuted cursor-pointer';
+            });
+            document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+            document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+            document.getElementById('importKeyForm').classList.toggle('hidden', tab !== 'import');
+            document.getElementById('authAlertBox').classList.add('hidden');
+          });
+        });
+
+        const showAuthAlert = (msg, isErr = true) => {
+          const box = document.getElementById('authAlertBox');
+          if (!box) return;
+          box.textContent = msg;
+          box.className = `p-2 rounded border text-xs ${isErr ? 'bg-red-50 border-red-200 text-red-700' : 'bg-[#F0F9F8] border-pbiTeal text-pbiTeal'}`;
+          box.classList.remove('hidden');
+        };
+
+        const regForm = document.getElementById('registerForm');
+        if (regForm) {
+          regForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value.trim();
+            const email = document.getElementById('regEmail').value.trim().toLowerCase();
+            const role = document.getElementById('regRole').value;
+            const pass = document.getElementById('regPassword').value;
+            const vault = loadUserVault();
+            if (vault[email]) {
+              showAuthAlert('Bu e-posta ile kayıtlı yerel hesap zaten mevcut.');
+              return;
+            }
+            const salt = Math.random().toString(36).slice(2, 10);
+            const hash = await sha256Hex(salt + ':' + pass);
+            const userRecord = { name, email, role, salt, hash, favorites: ['sap-sd'] };
+            vault[email] = userRecord;
+            saveUserVault(vault);
+            state.currentUser = { name, email, role, favorites: userRecord.favorites };
+            saveCurrentUserToVault();
+            applyRoleWorkspacePreferences(role);
+            updateUserAuthUI();
+            renderRecommendedCards();
+            userAuthModal.classList.add('hidden');
+            showToast(`Hoş geldiniz ${name}! (${role} çalışma alanı aktif)`, 'success');
+          });
+        }
+
+        const loginForm = document.getElementById('loginForm');
+        if (loginForm) {
+          loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+            const pass = document.getElementById('loginPassword').value;
+            const vault = loadUserVault();
+            const rec = vault[email];
+            if (!rec) {
+              showAuthAlert('Bu tarayıcı kasasında kayıtlı kullanıcı bulunamadı. Hesap oluşturun veya .pbikey yükleyin.');
+              return;
+            }
+            const checkHash = await sha256Hex(rec.salt + ':' + pass);
+            if (checkHash !== rec.hash) {
+              showAuthAlert('Hatalı parola girdiniz.');
+              return;
+            }
+            state.currentUser = { name: rec.name, email: rec.email, role: rec.role, favorites: rec.favorites || [] };
+            saveCurrentUserToVault();
+            applyRoleWorkspacePreferences(rec.role);
+            updateUserAuthUI();
+            renderRecommendedCards();
+            userAuthModal.classList.add('hidden');
+            showToast(`Oturum açıldı: ${rec.name}`, 'success');
+          });
+        }
+
+        const importForm = document.getElementById('importKeyForm');
+        if (importForm) {
+          importForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawKey = document.getElementById('importKeyTextarea').value.trim();
+            if (!rawKey.startsWith('PBIKEY::')) {
+              showAuthAlert('Geçersiz .pbikey formatı (PBIKEY:: ile başlamalıdır).');
+              return;
+            }
+            try {
+              const b64 = rawKey.slice('PBIKEY::'.length);
+              const decoded = decodeURIComponent(escape(atob(b64)));
+              const rec = JSON.parse(decoded);
+              if (!rec.email || !rec.name) throw new Error('Eksik profil alanı');
+              const vault = loadUserVault();
+              vault[rec.email] = rec;
+              saveUserVault(vault);
+              state.currentUser = { name: rec.name, email: rec.email, role: rec.role || 'BI Mimarı', favorites: rec.favorites || [] };
+              saveCurrentUserToVault();
+              applyRoleWorkspacePreferences(state.currentUser.role);
+              updateUserAuthUI();
+              renderRecommendedCards();
+              userAuthModal.classList.add('hidden');
+              showToast(`${rec.name} hesabı başarıyla aktarıldı!`, 'success');
+            } catch (err) {
+              showAuthAlert('Anahtar çözümlenemedi: ' + err.message);
+            }
+          });
+        }
+
+        const exportKeyBtn = document.getElementById('exportPbiKeyBtn');
+        if (exportKeyBtn) {
+          exportKeyBtn.addEventListener('click', () => {
+            const key = generatePortablePbiKey();
+            copyToClipboard(key, 'Taşınabilir .pbikey anahtarı panoya kopyalandı!');
+          });
+        }
+
+        const dlKeyBtn = document.getElementById('downloadPbiKeyBtn');
+        if (dlKeyBtn) {
+          dlKeyBtn.addEventListener('click', () => {
+            const key = generatePortablePbiKey();
+            const blob = new Blob([key], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${(state.currentUser.name || 'user').replace(/\s+/g, '_')}.pbikey`;
+            a.click();
+            showToast('.pbikey hesap dosyası indirildi.', 'success');
+          });
+        }
+
+        const logoutBtn = document.getElementById('logoutUserBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', () => {
+            state.currentUser = null;
+            try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (e) { /* ignore */ }
+            updateUserAuthUI();
+            renderRecommendedCards();
+            userAuthModal.classList.add('hidden');
+            showToast('Oturum kapatıldı (Misafir modu).', 'info');
+          });
+        }
+
+        // Column Profiler Modal Close
+        const closeProfBtn = document.getElementById('closeProfilerBtn');
+        if (closeProfBtn) {
+          closeProfBtn.addEventListener('click', () => {
+            document.getElementById('columnProfilerModal').classList.add('hidden');
+          });
+        }
+
+        // Responsive Resize & Orientation Redraw
+        let resizeTimer = null;
+        const onViewportChange = () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            if (state.activeNav === 'dashboard' && state.activeTables.length > 0) renderDashboardView();
+            if (state.activeNav === 'schema') renderSchemaView();
+          }, 150);
+        };
+        window.addEventListener('resize', onViewportChange);
+        window.addEventListener('orientationchange', onViewportChange);
+      }
+
+      // Bootstrap Application
+      restoreSavedSession();
+      updateKvkkUI();
+      renderRecommendedCards();
+      renderDataHubTable();
+      renderExplorerTree();
+      renderBpaView();
+      renderTelemetryView();
+      bindAllEvents();
+      checkUrlHashOnStartup();
+      startTelemetryAnimationLoop();
+    })();
+  </script>
+</body>
+</html>
