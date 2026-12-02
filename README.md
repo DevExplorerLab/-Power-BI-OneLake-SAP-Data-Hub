@@ -11,7 +11,7 @@
 
 <br/>
 
-<img src="assets/hero-banner.png" alt="Power BI OneLake & SAP Data Hub Banner" width="100%" />
+<img src="02_LinkedIn_Tekli_Gonderi_1200x628.png" alt="Power BI OneLake & SAP Data Hub Banner" width="100%" />
 
 </div>
 
